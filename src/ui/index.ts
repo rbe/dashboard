@@ -1,27 +1,25 @@
 // The UI package of the dashboard (docs/adr/ADR-0006.md rule 5, rule 9 of
 // the contract of rbe/orgme-contract). OrgMe imports "dashboard/ui". The
-// consumer provides react, react-dom, and @rbe/orgme-ui, and imports
-// "@rbe/orgme-ui/styles.css" once at the entry of its app.
-import type { ComponentType } from 'react'
-import type { NavGroup } from '@rbe/orgme-ui'
+// consumer provides react, react-dom, @rbe/orgme-contract, and
+// @rbe/orgme-ui. The package loads the colour variables of @rbe/orgme-ui.
+// The fonts come with "@rbe/orgme-ui/styles.css" of the consumer.
+import type { SubsystemNavGroup, SubsystemRoute, SubsystemUiPackage } from '@rbe/orgme-contract'
 import { BoardPage } from '../BoardPage'
+import '@rbe/orgme-ui/tokens.css'
 import '../styles.css'
 
 export type { BoardPageProps } from '../BoardPage'
 export { BoardPage }
 
-/** A page of the UI package. `path` is relative to the place where the shell mounts the package. */
-export type UiRoute = {
-  path: string
-  Page: ComponentType<{ apiBase: string }>
-}
-
 /** The pages of the dashboard. */
-export const routes: UiRoute[] = [{ path: '', Page: BoardPage }]
+export const routes: SubsystemRoute[] = [{ path: '', Page: BoardPage }]
 
 /** The group of the dashboard in the sidebar. Each href is relative to the mount place, as each route path is. */
-export const navGroup: NavGroup = {
+export const navGroup: SubsystemNavGroup = {
   id: 'dashboard',
   title: 'Dashboard',
   items: [{ id: 'dashboard-board', label: 'Board', href: '' }],
 }
+
+/** The whole package, for a shell that takes the exports as one value. */
+export const dashboardUi: SubsystemUiPackage = { navGroup, routes }
