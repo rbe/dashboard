@@ -29,7 +29,13 @@ function useStored(key: string, fallback: string) {
   return [value, setValue] as const
 }
 
-export function App() {
+export type BoardPageProps = {
+  /** The start of the URL of the dashboard API (rule 9 of the contract). Empty on its own origin. */
+  apiBase: string
+}
+
+/** The board: one page of the UI package and of the own application (docs/adr/ADR-0006.md). */
+export function BoardPage({ apiBase }: BoardPageProps) {
   const [view, setView] = useStored('aoc-dashboard.view', 'cards')
   const [groupBy, setGroupBy] = useStored('aoc-dashboard.groupBy', 'subject')
   const [closed, setClosed] = useState<string[]>(() => {
@@ -53,10 +59,6 @@ export function App() {
   const saveChain = useRef(Promise.resolve())
   const t = messages
   const activeView: View = view === 'list' || view === 'collapse' ? view : 'cards'
-
-  useEffect(() => {
-    document.title = t.title
-  }, [t.title])
 
   useEffect(() => {
     localStorage.setItem('aoc-dashboard.closed', JSON.stringify(closed))
@@ -88,7 +90,7 @@ export function App() {
 
   async function reload() {
     try {
-      const file = await loadDashboard()
+      const file = await loadDashboard(apiBase)
       setFilePath(file.path)
       setSystems(parseDashboard(file.markdown))
       setLoadError(false)
@@ -105,7 +107,7 @@ export function App() {
     const finished = doneMessage ?? t.saved
     saveChain.current = saveChain.current.then(async () => {
       try {
-        await saveDashboard(markdown)
+        await saveDashboard(apiBase, markdown)
         setStatus(finished)
         setError('')
       } catch {
@@ -152,7 +154,7 @@ export function App() {
   }
 
   return (
-    <>
+    <div className="dashboard-ui">
       <header className="topbar">
         <div className="wrap bar">
           <div className="brand">
@@ -313,6 +315,6 @@ export function App() {
           onClose={() => setEditor(null)}
         />
       ) : null}
-    </>
+    </div>
   )
 }
