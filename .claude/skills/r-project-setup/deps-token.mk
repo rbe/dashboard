@@ -48,8 +48,8 @@ deps-token:
 	  exit 1; \
 	fi
 
-ifneq ($(strip $(DEPS_REPOS)),)
-ifneq ($(TOOLS),host)
+ifneq ($(strip $(value DEPS_REPOS)),)
+ifneq ($(value TOOLS),host)
 setup: deps-token
 endif
 endif

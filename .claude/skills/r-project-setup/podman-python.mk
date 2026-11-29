@@ -24,7 +24,7 @@ PYTHON_USERNS := $(shell [ "$$(uname -s)" = Linux ] && [ "$$(podman info --forma
 # other tools of host mode and the target host-tools.
 TOOLS ?= podman
 
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 PYTHON = env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$(CURDIR)/src" python3
 else
 PYTHON = podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \

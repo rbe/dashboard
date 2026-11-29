@@ -88,7 +88,7 @@ COVERAGE_PYTHON = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 $(PO
 # go install. The image targets (image, smoke, run, publish) still need
 # Podman. A language skill sets its own tool for host mode.
 HOST_TOOLS_DIR ?= $(CURDIR)/build/host-tools
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 export PATH := $(HOST_TOOLS_DIR)/bin:$(PATH)
 EDITORCONFIG = editorconfig-checker
 RUFF = ruff

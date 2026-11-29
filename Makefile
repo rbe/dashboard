@@ -49,7 +49,7 @@ NODE_DEPS = if [ ! -d node_modules ]; then \
 
 # Host mode (TOOLS=host of r-project-setup): npm runs from PATH, for a
 # machine without Podman, such as a cloud session.
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 NODE_RUN = $(NODE)
 endif
 
