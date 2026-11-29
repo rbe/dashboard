@@ -43,7 +43,7 @@ DOCS_OPTIONS ?=
 # image behind a target.
 # help-group: Gates
 setup: ## Resolve dependencies
-ifeq ($(strip $(SETUP_CMD)),)
+ifeq ($(strip $(value SETUP_CMD)),)
 	@printf '%s\n' "setup: stub. Set SETUP_CMD before the include. Resolve this project's dependencies." >&2
 	@exit 1
 else
@@ -52,7 +52,7 @@ endif
 
 # Stub. The project sets BUILD_CMD. Empty fails the target.
 build: ## Produce the artifact
-ifeq ($(strip $(BUILD_CMD)),)
+ifeq ($(strip $(value BUILD_CMD)),)
 	@printf '%s\n' "build: stub. Set BUILD_CMD before the include. Produce this project's artifact." >&2
 	@exit 1
 else
@@ -62,7 +62,7 @@ endif
 # Stub. The project sets TEST_CMD. Empty fails the target.
 # test is the unit tests. integration is the one integration entry.
 test: ## Run the unit tests
-ifeq ($(strip $(TEST_CMD)),)
+ifeq ($(strip $(value TEST_CMD)),)
 	@printf '%s\n' "test: stub. Set TEST_CMD before the include. Run this project's unit tests." >&2
 	@exit 1
 else
@@ -73,7 +73,7 @@ editorconfig: ## Check files against .editorconfig
 	$(EDITORCONFIG)
 
 format: ## Check the files with the one formatter
-ifeq ($(strip $(FORMAT_CMD)),)
+ifeq ($(strip $(value FORMAT_CMD)),)
 	@printf '%s\n' "format: stub. Set FORMAT_CMD before the include. One existing formatter." >&2
 	@exit 1
 else
@@ -82,7 +82,7 @@ endif
 
 # format checks and changes nothing. format-fix rewrites the files.
 format-fix: ## Rewrite the files with the one formatter
-ifeq ($(strip $(FORMAT_FIX_CMD)),)
+ifeq ($(strip $(value FORMAT_FIX_CMD)),)
 	@printf '%s\n' "format-fix: stub. Set FORMAT_FIX_CMD before the include. The formatter of format, in write mode." >&2
 	@exit 1
 else
@@ -90,7 +90,7 @@ else
 endif
 
 lint: ## Run the one linter
-ifeq ($(strip $(LINT_CMD)),)
+ifeq ($(strip $(value LINT_CMD)),)
 	@printf '%s\n' "lint: stub. Set LINT_CMD before the include. One existing linter." >&2
 	@exit 1
 else
@@ -98,7 +98,7 @@ else
 endif
 
 integration: ## Run the one integration entry
-ifeq ($(strip $(INTEGRATION_CMD)),)
+ifeq ($(strip $(value INTEGRATION_CMD)),)
 	@printf '%s\n' "integration: stub. Set INTEGRATION_CMD before the include. One integration entry." >&2
 	@exit 1
 else
@@ -108,7 +108,7 @@ endif
 # The recipe writes build/change.diff with CHANGE_DIFF of tools.mk,
 # then COVERAGE_CMD writes build/coverage/diff.md. diff-cover is DIFF_COVER.
 coverage: ## Report the lines this change touched
-ifeq ($(strip $(COVERAGE_CMD)),)
+ifeq ($(strip $(value COVERAGE_CMD)),)
 	@printf '%s\n' "coverage: stub. Set COVERAGE_CMD before the include. Write build/coverage/diff.md for the lines this change touched." >&2
 	@exit 1
 else
@@ -174,7 +174,7 @@ test-changed: git-hooks
 ifndef PROJECT_REPORT_MK
 # help-group: Board
 project-report: ## Write the requirements map and the reviews
-ifeq ($(strip $(PROJECT_REPORT_CMD)),)
+ifeq ($(strip $(value PROJECT_REPORT_CMD)),)
 	@printf '%s\n' "project-report: stub. Set PROJECT_REPORT_CMD before the include. Write build/project-report.md." >&2
 	@exit 1
 else
@@ -190,9 +190,9 @@ endif
 # DOCS_SOURCE to DOCS_OUT with DOCS_OPTIONS (such as --lang de) and writes
 # build/summaries/docs.md. A project that sets DOCS_CMD keeps its own renderer.
 # Marker `# help-docs`: help lists this target only when RENDER_DOCS is 1.
-ifeq ($(RENDER_DOCS),1)
+ifeq ($(value RENDER_DOCS),1)
 DOCS_CMD ?=
-ifeq ($(strip $(DOCS_CMD)),)
+ifeq ($(strip $(value DOCS_CMD)),)
 DOCS_CMD = set -eu; \
 	mkdir -p build/summaries; \
 	$(PYTHON) $(CONTRACT_DIR)/scripts/render_docs.py $(DOCS_OPTIONS) $(DOCS_SOURCE) $(DOCS_OUT); \
@@ -202,7 +202,7 @@ endif
 .PHONY: docs
 # help-group: Gates
 docs: ## Render the docs
-ifeq ($(strip $(DOCS_CMD)),)
+ifeq ($(strip $(value DOCS_CMD)),)
 	@printf '%s\n' "docs: stub. Set DOCS_CMD before the include. Run this project's renderer." >&2
 	@exit 1
 else
@@ -212,7 +212,7 @@ endif
 
 # Real recipe. Set PUBLISH_IMAGE=1 only when an image is published.
 # Marker `# help-login`: help lists this target only when PUBLISH_IMAGE is 1.
-ifeq ($(PUBLISH_IMAGE),1)
+ifeq ($(value PUBLISH_IMAGE),1)
 # help-login
 .PHONY: login
 # help-group: Delivery

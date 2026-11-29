@@ -39,7 +39,7 @@ NODE ?= podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) -e H
 	-e npm_config_update_notifier=false -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE)
 # Host mode (TOOLS=host of podman-python.mk): node and npm run from PATH.
 # It replaces a NODE that the project set before the include.
-ifeq ($(TOOLS),host)
+ifeq ($(value TOOLS),host)
 NODE = env npm_config_update_notifier=false
 endif
 

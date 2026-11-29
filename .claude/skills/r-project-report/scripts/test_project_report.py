@@ -1764,7 +1764,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         """id: R-71"""
         contract = (self.SETUP / "contract.mk").read_text(encoding="utf-8")
         for variable in ("SETUP_CMD", "BUILD_CMD", "DOCS_CMD"):
-            self.assertIn(f"ifeq ($(strip $({variable})),)", contract)
+            self.assertIn(f"ifeq ($(strip $(value {variable})),)", contract)
             self.assertNotIn(f'-z "$({variable})"', contract)
 
     def test_publish_container_pushes_one_manifest_for_two_platforms(self):
@@ -3261,7 +3261,7 @@ class LanguageIncludeFileTest(unittest.TestCase):
                 self.assertIn(target, phony, f"{language} {target}")
             # Host mode replaces a value of the project on purpose.
             outside_host_mode = re.sub(
-                r"(?ms)^ifeq \(\$\(TOOLS\),host\)\n.*?^endif\n", "", text
+                r"(?ms)^ifeq \(\$\(value TOOLS\),host\)\n.*?^endif\n", "", text
             )
             for variable in spec["variables"]:
                 self.assertRegex(
