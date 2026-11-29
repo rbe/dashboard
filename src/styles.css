@@ -1,58 +1,41 @@
-:root {
-  color-scheme: light;
-  --bg: #f3efe8;
-  --bg-elev: #fffdf9;
-  --ink: #1e1916;
-  --muted: #6f675f;
-  --line: #e3dbd1;
-  --accent: #8d1f24;
-  --accent-soft: #f6e7e4;
-  --on-accent: #fff8f6;
-  --pin: #8d1f24;
-  --danger: #8d1f24;
-  --shadow: 0 1px 0 rgb(30 25 22 / 4%);
-  --sans: 'Segoe UI', 'Avenir Next', system-ui, sans-serif;
-  --mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', monospace;
+/*
+ * Styles of the dashboard pages (docs/adr/ADR-0006.md rule 6).
+ * Every rule applies only inside .dashboard-ui, so that the pages change no
+ * element of OrgMe. The colours and fonts come from @rbe/orgme-ui: the names
+ * below are aliases of its variables, and this file defines no colour.
+ */
+
+.dashboard-ui {
+  --bg-elev: var(--surface);
+  --ink: var(--fg);
+  --on-accent: var(--surface);
+  --pin: var(--accent);
+  --danger: var(--bad);
+  --shadow: none;
+  --sans: var(--font);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #14110f;
-    --bg-elev: #1e1a17;
-    --ink: #f6f0ea;
-    --muted: #b7aca3;
-    --line: #322c28;
-    --accent: #ef8b86;
-    --accent-soft: #3a2422;
-    --on-accent: #2a1212;
-    --pin: #ef8b86;
-    --danger: #ef8b86;
-    --shadow: none;
-  }
-}
-
-* {
+.dashboard-ui * {
   box-sizing: border-box;
 }
 
-body {
+.dashboard-ui {
   margin: 0;
-  background: radial-gradient(1200px 400px at 10% -10%, rgb(141 31 36 / 8%), transparent 50%), var(--bg);
+  background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.45;
 }
 
-button,
-input,
-select {
+.dashboard-ui button,
+.dashboard-ui input,
+.dashboard-ui select {
   font: inherit;
   color: inherit;
 }
 
-button {
+.dashboard-ui button {
   background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -60,25 +43,25 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+.dashboard-ui button:hover {
   border-color: var(--accent);
 }
-button:disabled {
+.dashboard-ui button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-button.primary {
+.dashboard-ui button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
 }
 
-button.danger {
+.dashboard-ui button.danger {
   color: var(--danger);
 }
 
-button.text {
+.dashboard-ui button.text {
   border: 0;
   background: none;
   padding: 0;
@@ -86,21 +69,21 @@ button.text {
   border-radius: 0;
 }
 
-:focus-visible {
+.dashboard-ui :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-a {
+.dashboard-ui a {
   color: var(--accent);
 }
 
-.wrap {
+.dashboard-ui .wrap {
   width: min(1180px, calc(100% - 32px));
   margin: 0 auto;
 }
 
-.topbar {
+.dashboard-ui .topbar {
   position: sticky;
   top: 0;
   z-index: 5;
@@ -109,50 +92,49 @@ a {
   border-bottom: 1px solid var(--line);
 }
 
-.bar {
+.dashboard-ui .bar {
   padding: 16px 0 14px;
 }
 
-.brand {
+.dashboard-ui .brand {
   display: flex;
   gap: 12px;
   align-items: center;
 }
 
-.brand h1 {
+.dashboard-ui .brand h1 {
   margin: 0;
   font-size: 22px;
   font-weight: 650;
   letter-spacing: -0.03em;
 }
 
-.brand p,
-.muted {
+.dashboard-ui .brand p,
+.dashboard-ui .muted {
   color: var(--muted);
 }
 
-.brand p {
+.dashboard-ui .brand p {
   margin: 0;
   font-size: 13px;
 }
 
-.mark {
+.dashboard-ui .mark {
   width: 18px;
   height: 28px;
   border-radius: 5px;
   background: var(--accent);
-  box-shadow: inset -6px 0 0 rgb(255 255 255 / 18%);
 }
 
-.search {
+.dashboard-ui .search {
   display: block;
   margin: 14px 0 10px;
 }
 
-.search input,
-.select select,
-.field input,
-.triple input {
+.dashboard-ui .search input,
+.dashboard-ui .select select,
+.dashboard-ui .field input,
+.dashboard-ui .triple input {
   width: 100%;
   background: var(--bg-elev);
   border: 1px solid var(--line);
@@ -160,14 +142,14 @@ a {
   padding: 10px 12px;
 }
 
-.controls {
+.dashboard-ui .controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
-.segment {
+.dashboard-ui .segment {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--line);
@@ -175,18 +157,18 @@ a {
   background: var(--bg-elev);
 }
 
-.segment button {
+.dashboard-ui .segment button {
   border: 0;
   background: transparent;
   border-radius: 999px;
 }
 
-.segment button[aria-pressed='true'] {
+.dashboard-ui .segment button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
 }
 
-.select {
+.dashboard-ui .select {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -194,20 +176,20 @@ a {
   font-size: 13px;
 }
 
-.select select {
+.dashboard-ui .select select {
   width: auto;
   padding: 7px 10px;
 }
 
-.board {
+.dashboard-ui .board {
   padding: 22px 0 12px;
 }
 
-.group {
+.dashboard-ui .group {
   margin: 0 0 22px;
 }
 
-.group-toggle {
+.dashboard-ui .group-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -220,8 +202,8 @@ a {
   text-align: left;
 }
 
-.group-label,
-.pinned-label {
+.dashboard-ui .group-label,
+.dashboard-ui .pinned-label {
   margin: 0;
   font-size: 12px;
   letter-spacing: 0.12em;
@@ -229,12 +211,12 @@ a {
   color: var(--accent);
 }
 
-.count {
+.dashboard-ui .count {
   color: var(--muted);
   font-size: 12px;
 }
 
-.chevron {
+.dashboard-ui .chevron {
   width: 0;
   height: 0;
   border-top: 5px solid transparent;
@@ -242,17 +224,17 @@ a {
   border-left: 6px solid var(--muted);
 }
 
-.chevron.open {
+.dashboard-ui .chevron.open {
   transform: rotate(90deg);
 }
 
-.cards {
+.dashboard-ui .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
 }
 
-.card {
+.dashboard-ui .card {
   background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -260,29 +242,29 @@ a {
   box-shadow: var(--shadow);
 }
 
-.card.pinned {
+.dashboard-ui .card.pinned {
   box-shadow: inset 3px 0 0 var(--pin);
 }
 
-.card header,
-.fold-head,
-.name-line,
-.dialog-bar,
-.dialog-actions,
-.block-head,
-.row-actions {
+.dashboard-ui .card header,
+.dashboard-ui .fold-head,
+.dashboard-ui .name-line,
+.dashboard-ui .dialog-bar,
+.dashboard-ui .dialog-actions,
+.dashboard-ui .block-head,
+.dashboard-ui .row-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.card header {
+.dashboard-ui .card header {
   justify-content: space-between;
   align-items: flex-start;
 }
 
-.name,
-.card .name {
+.dashboard-ui .name,
+.dashboard-ui .card .name {
   margin: 0;
   color: var(--ink);
   font-size: 16px;
@@ -290,36 +272,36 @@ a {
   text-decoration: none;
 }
 
-a.name:hover {
+.dashboard-ui a.name:hover {
   color: var(--accent);
 }
 
-.summary,
-.meta,
-.note,
-.hint {
+.dashboard-ui .summary,
+.dashboard-ui .meta,
+.dashboard-ui .note,
+.dashboard-ui .hint {
   margin: 6px 0 0;
 }
 
-.summary {
+.dashboard-ui .summary {
   color: var(--ink);
 }
 
-.meta,
-.hint,
-.role {
+.dashboard-ui .meta,
+.dashboard-ui .hint,
+.dashboard-ui .role {
   color: var(--muted);
   font-size: 13px;
 }
 
-.note {
+.dashboard-ui .note {
   color: var(--ink);
   background: var(--accent-soft);
   border-radius: 8px;
   padding: 6px 8px;
 }
 
-.note span {
+.dashboard-ui .note span {
   display: block;
   color: var(--muted);
   font-size: 11px;
@@ -327,35 +309,35 @@ a.name:hover {
   text-transform: uppercase;
 }
 
-.tags,
-.links {
+.dashboard-ui .tags,
+.dashboard-ui .links {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
 }
 
-.tag,
-a.links,
-.links a {
+.dashboard-ui .tag,
+.dashboard-ui a.links,
+.dashboard-ui .links a {
   border-radius: 999px;
   padding: 3px 8px;
   font-size: 12px;
 }
 
-.tag {
+.dashboard-ui .tag {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
 }
 
-.tag.on {
+.dashboard-ui .tag.on {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: transparent;
 }
 
-.links a {
+.dashboard-ui .links a {
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -366,27 +348,27 @@ a.links,
   color: var(--ink);
 }
 
-.links a:hover {
+.dashboard-ui .links a:hover {
   border-color: var(--accent);
 }
 
-.role {
+.dashboard-ui .role {
   font-family: var(--mono);
   font-size: 11px;
 }
 
-.row-actions {
+.dashboard-ui .row-actions {
   margin-left: auto;
 }
 
-.row-actions button,
-.block-head button,
-.dialog-actions button {
+.dashboard-ui .row-actions button,
+.dashboard-ui .block-head button,
+.dashboard-ui .dialog-actions button {
   padding: 4px 8px;
   font-size: 13px;
 }
 
-.list-row {
+.dashboard-ui .list-row {
   display: grid;
   grid-template-columns: minmax(140px, 1.1fr) minmax(140px, 1.2fr) minmax(160px, 1.3fr) auto;
   gap: 12px;
@@ -395,14 +377,14 @@ a.links,
   border-bottom: 1px solid var(--line);
 }
 
-.list-side {
+.dashboard-ui .list-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
 }
 
-.pin {
+.dashboard-ui .pin {
   width: 8px;
   height: 8px;
   border-radius: 99px;
@@ -410,15 +392,15 @@ a.links,
   display: inline-block;
 }
 
-.fold {
+.dashboard-ui .fold {
   border-bottom: 1px solid var(--line);
 }
 
-.fold-head {
+.dashboard-ui .fold-head {
   justify-content: space-between;
 }
 
-.fold-toggle {
+.dashboard-ui .fold-toggle {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -430,59 +412,59 @@ a.links,
   text-align: left;
 }
 
-.fold-body {
+.dashboard-ui .fold-body {
   padding: 0 0 12px 18px;
 }
 
-.empty {
+.dashboard-ui .empty {
   background: var(--bg-elev);
   border: 1px dashed var(--line);
   border-radius: 16px;
   padding: 28px;
 }
 
-.empty h2 {
+.dashboard-ui .empty h2 {
   margin: 0 0 8px;
   font-size: 22px;
   letter-spacing: -0.03em;
 }
 
-.status,
-.error.inline {
+.dashboard-ui .status,
+.dashboard-ui .error.inline {
   margin: 8px 0 0;
   font-size: 13px;
 }
 
-.error {
+.dashboard-ui .error {
   color: var(--danger);
 }
 
-.clear-tag {
+.dashboard-ui .clear-tag {
   margin-top: 8px;
 }
 
-.foot {
+.dashboard-ui .foot {
   padding: 8px 0 40px;
   font-size: 13px;
 }
-.hand {
+.dashboard-ui .hand {
   margin: 8px 0;
 }
 
-.foot code,
-.dialog-bar code,
-pre {
+.dashboard-ui .foot code,
+.dashboard-ui .dialog-bar code,
+.dashboard-ui pre {
   font-family: var(--mono);
   font-size: 12px;
 }
 
-.foot code {
+.dashboard-ui .foot code {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 
-pre {
+.dashboard-ui pre {
   background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -490,7 +472,7 @@ pre {
   overflow: auto;
 }
 
-dialog {
+.dashboard-ui dialog {
   width: min(640px, calc(100vw - 24px));
   padding: 0;
   border: 1px solid var(--line);
@@ -499,33 +481,33 @@ dialog {
   color: var(--ink);
 }
 
-dialog::backdrop {
-  background: rgb(20 16 14 / 48%);
+.dashboard-ui dialog::backdrop {
+  background: var(--scrim);
 }
 
-.dialog-bar {
+.dashboard-ui .dialog-bar {
   justify-content: space-between;
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
 }
 
-.dialog-bar:last-child {
+.dashboard-ui .dialog-bar:last-child {
   border-bottom: 0;
   border-top: 1px solid var(--line);
 }
 
-.dialog-bar h2 {
+.dashboard-ui .dialog-bar h2 {
   margin: 0;
   font-size: 18px;
 }
 
-.dialog-body {
+.dashboard-ui .dialog-body {
   padding: 14px 16px 4px;
   max-height: min(68vh, 640px);
   overflow: auto;
 }
 
-.field {
+.dashboard-ui .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -534,41 +516,41 @@ dialog::backdrop {
   font-size: 12px;
 }
 
-.split {
+.dashboard-ui .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
-.check {
+.dashboard-ui .check {
   display: flex;
   gap: 8px;
   align-items: center;
   margin: 4px 0 12px;
 }
 
-.block-head {
+.dashboard-ui .block-head {
   justify-content: space-between;
   margin-top: 8px;
 }
 
-.block-head h3 {
+.dashboard-ui .block-head h3 {
   margin: 0;
   font-size: 14px;
 }
 
-.triple {
+.dashboard-ui .triple {
   display: grid;
   grid-template-columns: 1fr 1.4fr auto;
   gap: 6px;
   margin-top: 6px;
 }
 
-.links-edit {
+.dashboard-ui .links-edit {
   grid-template-columns: 0.8fr 1.4fr 0.6fr auto;
 }
 
-.sr {
+.dashboard-ui .sr {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -576,21 +558,21 @@ dialog::backdrop {
   clip: rect(0 0 0 0);
 }
 
-.sr-input {
+.dashboard-ui .sr-input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
 
-@media (max-width: 800px) {
-  .list-row,
-  .split,
-  .links-edit,
-  .triple {
+@media (max-width: 700px) {
+  .dashboard-ui .list-row,
+  .dashboard-ui .split,
+  .dashboard-ui .links-edit,
+  .dashboard-ui .triple {
     grid-template-columns: 1fr;
   }
-  .list-side {
+  .dashboard-ui .list-side {
     align-items: flex-start;
   }
 }

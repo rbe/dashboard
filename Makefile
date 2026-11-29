@@ -40,23 +40,31 @@ CURL_IMAGE ?= docker.io/curlimages/curl:8.17.0
 HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. Node $(NODE_VERSION) stays in the image. npm start is the Vite dev server on http://127.0.0.1:$(DEV_PORT). The data file is ./$(DATA_FILE).
 
 NODE_RUN = podman run --rm -e HOME=/tmp -e CI -e npm_config_cache=/tmp/npm-cache \
-	-e npm_config_update_notifier=false -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE)
+	-e npm_config_update_notifier=false $(DEPS_TOKEN_ENV) -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE)
+# The private git dependencies of package-lock.json, @rbe/orgme-contract and
+# @rbe/orgme-ui (docs/adr/ADR-0006.md). deps-token.mk of r-project-setup
+# reads them with DEPS_TOKEN. npm fetches them with git, so the Node image
+# gets git and ca-certificates, and DEPS_GIT_AUTH sends the token.
+DEPS_REPOS = rbe/orgme-contract rbe/orgme-ui
+NODE_GIT = apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null && git config --global --add safe.directory /work
+NPM_CI = $(NODE_RUN) sh -c '$(NODE_GIT) && $(DEPS_GIT_AUTH); npm ci'
 # The jobs after setup unpack the dependencies that setup packed.
 NODE_DEPS = if [ ! -d node_modules ]; then \
 	  if [ -f build/deps/node_modules.tar ]; then tar -xf build/deps/node_modules.tar; \
-	  else $(NODE_RUN) npm ci; fi; \
+	  else $(NPM_CI); fi; \
 	fi
 
 # Host mode (TOOLS=host of r-project-setup): npm runs from PATH, for a
 # machine without Podman, such as a cloud session.
 ifeq ($(value TOOLS),host)
 NODE_RUN = $(NODE)
+NPM_CI = npm ci
 endif
 
 # The command variables of the contract. A # inside one is written \#.
 SETUP_CMD = set -eu; \
 	mkdir -p build/deps build/summaries; \
-	if [ ! -d node_modules ]; then $(NODE_RUN) npm ci; fi; \
+	if [ ! -d node_modules ]; then $(NPM_CI); fi; \
 	$(NODE_RUN) sh -c 'npm audit --audit-level=high || echo "npm audit reported advisories; continuing"'; \
 	tar -cf build/deps/node_modules.tar node_modules; \
 	printf '\# setup\n\nNode %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md
@@ -113,7 +121,10 @@ include .claude/skills/r-node/node.mk
 
 # Project targets.
 
-.PHONY: run stop clean
+.PHONY: run stop clean contract-check
+
+contract-check: ## Check shared/openapi.json against the OrgMe subsystem contract
+	@set -eu; $(NODE_DEPS); $(NODE_RUN) npm run --silent contract-check
 
 run: image ## Run detached on https://127.0.0.1:HOST_PORT
 	@test "$(HOST_PORT)" -gt 1024 || { echo "HOST_PORT $(HOST_PORT) must be above 1024." >&2; exit 1; }

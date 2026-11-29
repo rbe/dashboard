@@ -3,9 +3,13 @@
   "info": {
     "title": "Dashboard",
     "version": "1.0.0",
-    "description": "HTTP API for the local markdown dashboard. Callers are machines on the same network as the server. This API has no authentication. The process listens on 127.0.0.1 unless --host is set, and the Podman server uses a self-signed certificate."
+    "description": "HTTP API for the local markdown dashboard, a subsystem of OrgMe (docs/adr/ADR-0006.md). On its own the server listens with HTTPS on 127.0.0.1 unless --host is set, and it has no token. Under OrgMe, ORGME_SUBSYSTEM_DIR makes it listen with plain HTTP on 127.0.0.1:4173, and ORGME_TOKEN_FILE makes every route require the bearer token."
   },
   "servers": [
+    {
+      "url": "http://127.0.0.1:4173",
+      "description": "Subsystem of OrgMe, with ORGME_SUBSYSTEM_DIR"
+    },
     {
       "url": "https://127.0.0.1:4173",
       "description": "Podman or preview server"
@@ -15,8 +19,48 @@
       "description": "Vite dev server"
     }
   ],
-  "security": [],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
   "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Name, version, and contract version of the subsystem",
+        "responses": {
+          "200": {
+            "description": "The subsystem runs. The route reads no data file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token file is set and the request has no valid bearer token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Bearer"]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dashboard": {
       "get": {
         "operationId": "getDashboard",
@@ -38,6 +82,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReadFailed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token file is set and the request has no valid bearer token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Bearer"]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
                 }
               }
             }
@@ -74,6 +136,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WriteFailed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token file is set and the request has no valid bearer token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Bearer"]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unauthorized"
                 }
               }
             }
@@ -150,6 +230,42 @@
             "enum": ["method"]
           }
         }
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version", "contract"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": ["dashboard"]
+          },
+          "version": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "integer",
+            "enum": [2]
+          }
+        }
+      },
+      "Unauthorized": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": ["unauthorized"]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The token of the file that ORGME_TOKEN_FILE names. Without that variable the server needs no token."
       }
     }
   }

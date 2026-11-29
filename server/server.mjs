@@ -1,7 +1,9 @@
 import fs from 'node:fs'
+import http from 'node:http'
 import https from 'node:https'
 import path from 'node:path'
 import { handleDashboardApi } from './dashboard-api.mjs'
+import { hasBearerToken, healthBody } from './subsystem.mjs'
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -73,13 +75,51 @@ function sendFile(res, method, file, body) {
   res.end(method === 'HEAD' ? undefined : body)
 }
 
-export function startServer({ host, port, readAsset, store, cert, key }) {
+function sendJson(res, code, body) {
+  res.statusCode = code
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  res.setHeader('x-content-type-options', 'nosniff')
+  res.end(JSON.stringify(body))
+}
+
+function refuseWithoutToken(req, res, token) {
+  if (token == null || hasBearerToken(req.headers.authorization, token)) return false
+  res.setHeader('www-authenticate', 'Bearer')
+  sendJson(res, 401, { error: 'unauthorized' })
+  return true
+}
+
+function createListener({ plain, cert, key }, handler) {
+  if (plain) return http.createServer(handler)
   if (cert == null || key == null) throw new Error('Missing TLS certificate')
-  const server = https.createServer({ cert, key }, (req, res) => {
+  return https.createServer({ cert, key }, handler)
+}
+
+export function startServer({
+  host,
+  port,
+  readAsset,
+  store,
+  cert,
+  key,
+  plain = false,
+  token = null,
+  version = '0.0.0',
+}) {
+  const server = createListener({ plain, cert, key }, (req, res) => {
     const pathname = requestPathname(req.url)
     if (!pathname) {
-      res.statusCode = 400
-      res.end('Bad request')
+      sendJson(res, 400, { error: 'bad-request' })
+      return
+    }
+    if (refuseWithoutToken(req, res, token)) return
+    if (pathname === '/health') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { error: 'method' })
+        return
+      }
+      sendJson(res, 200, healthBody(version))
       return
     }
     if (pathname === '/api/dashboard') {
@@ -88,8 +128,7 @@ export function startServer({ host, port, readAsset, store, cert, key }) {
     }
     const relative = safeRelative(pathname)
     if (!relative) {
-      res.statusCode = 403
-      res.end('Forbidden')
+      sendJson(res, 403, { error: 'forbidden' })
       return
     }
     let file = relative
@@ -101,13 +140,11 @@ export function startServer({ host, port, readAsset, store, cert, key }) {
         body = readAsset('index.html')
       }
     } catch {
-      res.statusCode = 500
-      res.end('Read failed')
+      sendJson(res, 500, { error: 'read-failed' })
       return
     }
     if (body == null) {
-      res.statusCode = 404
-      res.end('Not found')
+      sendJson(res, 404, { error: 'not-found' })
       return
     }
     sendFile(res, req.method, file, body)

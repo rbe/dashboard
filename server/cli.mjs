@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { createStore } from './dashboard-api.mjs'
 import { startServer } from './server.mjs'
+import { loadToken, packageVersion, subsystemBoardFile, subsystemFolder, SUBSYSTEM_PORT } from './subsystem.mjs'
 import { ensureServerCertificate } from './tls-cert.mjs'
 
 export function helpText() {
@@ -18,7 +19,16 @@ Options:
   -h, --help  Show this help
 
 The board stays in the markdown file you choose.
-HTTPS uses a self-signed certificate, created when the cert and key are missing and replaced when it expires.`
+HTTPS uses a self-signed certificate, created when the cert and key are missing and replaced when it expires.
+
+Under OrgMe:
+  ORGME_SUBSYSTEM_DIR
+    The board is dashboard.md in this folder. The server then listens with
+    plain HTTP on 127.0.0.1:4173. The variable wins over --host, --port,
+    --file, PORT, DASHBOARD_FILE, and the TLS options.
+  ORGME_TOKEN_FILE
+    Every request needs Authorization: Bearer <token>.
+    A missing file gets a new token with mode 0600.`
 }
 
 function take(argv, index, flag) {
@@ -79,6 +89,41 @@ export function parseDashboardArgs(argv, env = process.env) {
   }
 }
 
+/**
+ * Applies ORGME_SUBSYSTEM_DIR (rule 12 of the contract, docs/adr/ADR-0006.md).
+ * Without the variable the options stay as the flags set them.
+ */
+export function applySubsystemFolder(options, env = process.env) {
+  const folder = subsystemFolder(env)
+  if (!folder) return { ...options, plain: false }
+  return {
+    ...options,
+    host: '127.0.0.1',
+    port: SUBSYSTEM_PORT,
+    file: subsystemBoardFile(folder),
+    plain: true,
+  }
+}
+
+async function listen(options, store, readAsset, token) {
+  let tls = { cert: null, key: null }
+  if (!options.plain) {
+    tls = ensureServerCertificate({ certPath: options.cert, keyPath: options.key })
+    if (tls.wrote) console.log(`Self-signed certificate ${options.cert}`)
+  }
+  return startServer({
+    host: options.host,
+    port: options.port,
+    store,
+    readAsset,
+    cert: tls.cert,
+    key: tls.key,
+    plain: options.plain,
+    token,
+    version: packageVersion(),
+  })
+}
+
 export async function runDashboard({ argv = process.argv.slice(2), env = process.env, readAsset } = {}) {
   let options
   try {
@@ -96,33 +141,29 @@ export async function runDashboard({ argv = process.argv.slice(2), env = process
     process.exit(1)
   }
 
-  let tls
+  options = applySubsystemFolder(options, env)
+
+  let token
   try {
-    tls = ensureServerCertificate({ certPath: options.cert, keyPath: options.key })
+    const loaded = loadToken(env)
+    token = loaded?.token ?? null
+    if (loaded?.wrote) console.log(`New token file ${loaded.file}`)
   } catch (error) {
     console.error(error.message)
     process.exit(1)
   }
-  if (tls.wrote) console.log(`Self-signed certificate ${options.cert}`)
 
   const store = createStore(options.file)
   let server
   try {
-    server = await startServer({
-      host: options.host,
-      port: options.port,
-      store,
-      readAsset,
-      cert: tls.cert,
-      key: tls.key,
-    })
+    server = await listen(options, store, readAsset, token)
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? `Port ${options.port} is already in use` : error.message)
     process.exit(1)
   }
 
   const address = server.address()
-  console.log(`Dashboard at https://${options.host}:${address.port}`)
+  console.log(`Dashboard at ${options.plain ? 'http' : 'https'}://${options.host}:${address.port}`)
   const stop = () => process.exit(0)
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)

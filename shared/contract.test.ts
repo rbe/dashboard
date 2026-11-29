@@ -79,10 +79,12 @@ describe('dashboard contract', () => {
     }
   })
 
-  it('describes only the board API and no authentication', () => {
-    expect(spec.security).toEqual([])
-    expect(spec.components.securitySchemes).toBeUndefined()
-    expect(Object.keys(spec.paths)).toEqual(['/api/dashboard'])
+  it('describes the board API, the health route, and the bearer token of ADR-0006', () => {
+    expect(spec.security).toEqual([{ bearer: [] }])
+    expect(spec.components.securitySchemes).toEqual({
+      bearer: expect.objectContaining({ type: 'http', scheme: 'bearer' }),
+    })
+    expect(Object.keys(spec.paths)).toEqual(['/health', '/api/dashboard'])
     expect(Object.keys(spec.paths['/api/dashboard']).sort()).toEqual(['get', 'put'])
     expect(validateRequest('GET', undefined)).toBeNull()
     expect(validateRequest('PUT', { markdown: '# Board\n' })).toBeNull()
