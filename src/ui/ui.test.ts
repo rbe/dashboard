@@ -20,7 +20,9 @@ describe('UI package of the dashboard', () => {
   it('calls the API under apiBase and never at a fixed origin', async () => {
     expect(dashboardUrl('')).toBe('/api/dashboard')
     expect(dashboardUrl('/api/subsystems/dashboard/')).toBe('/api/subsystems/dashboard/api/dashboard')
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ path: '/data/dashboard.md', markdown: '' })))
+    const fetchMock = vi.fn<(input: string) => Promise<Response>>(
+      async () => new Response(JSON.stringify({ path: '/data/dashboard.md', markdown: '' })),
+    )
     vi.stubGlobal('fetch', fetchMock)
     await loadDashboard('/api/subsystems/dashboard')
     await saveDashboard('/api/subsystems/dashboard', '# Links\n')
