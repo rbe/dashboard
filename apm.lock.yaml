@@ -4,8 +4,8 @@ dependencies:
 - repo_url: rbe/ralfskills
   name: ralfskills
   host: github.com
-  resolved_commit: f5e91c19b2242c0a61b9dd9bc0b6043212cce291
-  resolved_ref: v0.16.0
+  resolved_commit: 13163a989e1557b691f640c7bb4aecc3552fe8a2
+  resolved_ref: v0.17.0
   version: unknown
   package_type: skill_bundle
   deployed_files:
@@ -280,10 +280,10 @@ dependencies:
     .claude/skills/r-shell/SKILL.md: sha256:82573af2d21a3016b415e67b9c104573a5f98c487ba70e6bcb3d3b141702a781
     .claude/skills/r-skills-review/SKILL.md: sha256:070be489ef7eb10f96574bb4556480ae8ceb635896cea0d9ea119e36ea187676
     .claude/skills/r-skills-review/references/finding-kinds.md: sha256:97a403ebd5c46c044d59e8340cb946701c80bb03048871df4998708183e87c17
-    .claude/skills/r-system-state-report/SKILL.md: sha256:d31cb3e06057c462ec88c96fc35bbd06e9c9407d3b077e3108890434856275f4
+    .claude/skills/r-system-state-report/SKILL.md: sha256:9bd71fb07f03998035b321ab12d9e6db9cb854d3f19ed8cbd6f58d4c93d2722a
     .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:e864742800378b5e514b62c86fdc323368bdbe6fa15de045bbb243d6b392b62a
-  content_hash: sha256:581b7a800a327a24976ce49018b50cea1bf884137c6e3ad9a8b69306b589b293
+  content_hash: sha256:77702cc4587fcf6bda9d6168e580bc8b6e0ccaf1a4ec1e5c77f054f4c13aea22
   skill_subset:
   - r-api-design
   - r-board-merge
@@ -1613,7 +1613,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:d31cb3e06057c462ec88c96fc35bbd06e9c9407d3b077e3108890434856275f4
+  content_hash: sha256:9bd71fb07f03998035b321ab12d9e6db9cb854d3f19ed8cbd6f58d4c93d2722a
 - kind: project-relative
   target: claude
   value: .claude/skills/r-system-state-report/references/cold-reader.md

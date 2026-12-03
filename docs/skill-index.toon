@@ -1,0 +1,9 @@
+skill_index[8]{name,kind,order,files,names,stages}:
+  r-security,check,10,,,r-plan;r-review
+  r-privacy,check,20,,,r-plan;r-review
+  r-ux-ui-design,check,30,,,r-plan;r-review
+  r-api-design,check,40,,,r-plan;r-review
+  r-observability,check,50,,,r-plan;r-review
+  r-performance,check,60,,,r-plan;r-review
+  r-node,language,,js;jsx;ts;tsx;mjs;cjs,,r-develop
+  r-shell,language,,sh,Makefile,r-develop
