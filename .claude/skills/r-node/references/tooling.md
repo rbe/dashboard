@@ -3,6 +3,12 @@
 ## The Makefile template
 
 - The variable `$(NODE)` runs Node and npm in Podman. `node.mk` sets it, with `NODE_IMAGE`, `NODE_VERSION`, and `NODE_DEV_TOOLS`.
+- A project that needs more than the default sets a hook variable and keeps `$(NODE)`. It does not copy the `podman run` line, because a copy leaves host mode and `$(PODMAN_NET_ARGS)` behind.
+  - `NODE_RUN_ARGS` adds `podman run` arguments before the image, such as `-e GITHUB_TOKEN` or `-e GITHUB_RUN_NUMBER`.
+  - `NODE_WORKDIR` is `/work` by default. A project whose `package.json` is in `ui/` sets `NODE_WORKDIR = /work/ui`. With `TOOLS=host`, `$(NODE)` then changes into `ui/` of the project root.
+  - `NODE_USER` is `--user <uid>:<gid>` of the host user by default. A project whose `npm install` runs `apt-get` sets `NODE_USER =` to run the image default, root. Rootless Podman maps root to the host user, and `node.mk` then leaves out `--userns=keep-id`.
+  - `$(NODE)` carries `$(PODMAN_NET_ARGS)`, so npm reaches the network behind a proxy.
+  - Host mode ignores `NODE_RUN_ARGS` and `NODE_USER`.
 - `node.mk` has the targets `npm` and `node-tooling`. The Makefile includes it with `include .claude/skills/r-node/node.mk` after `project.mk` or `sdlc.mk`. To change a variable of `node.mk`, set it before that include.
 - `templates/Makefile.node` fills in each command variable for `node --test`, Prettier, and ESLint.
 - `templates/prettierignore` and `templates/eslint.config.mjs` are the files that Prettier and ESLint need.

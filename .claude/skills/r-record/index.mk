@@ -3,6 +3,7 @@
 # this machine. podman-python.mk defines it.
 #
 #   make toon
+#   make toon-check
 #   make ids
 #   make links
 #   make links-check
@@ -25,7 +26,10 @@
 # twice. id-raise sets a counter to a higher number, for the ids that
 # a repository already uses.
 #
-# toon writes docs/adr/index.toon and docs/skill-index.toon.
+# toon writes docs/adr/index.toon and docs/skill-index.toon. Git holds
+# both files, so an agent reads them in every environment. toon-check
+# writes nothing and fails when a committed index differs from the text
+# that toon writes. board-check runs it, so make test fails on an old index.
 # A repository with docs/requirements/ and no ADR file writes
 # docs/requirements-index.toon instead, and does not create docs/adr/.
 # When both exist, toon writes the ADR index.
@@ -40,11 +44,14 @@ ifndef PYTHON
 include $(RECORD_DIR)../r-project-setup/podman-python.mk
 endif
 
-.PHONY: toon ids id id-raise req links links-check board-check
+.PHONY: toon toon-check ids id id-raise req links links-check board-check
 
 # help-group: Board
 toon: ## Write the ADR or requirements index, and the skill index
 	$(PYTHON) "$(RECORD_DIR)scripts/toon.py"
+
+toon-check: ## Fail when a committed index differs from what make toon writes
+	$(PYTHON) "$(RECORD_DIR)scripts/toon.py" check
 
 ids: ## Reject a repeated id, an id above its counter, and a list item that is no id
 	$(PYTHON) "$(RECORD_DIR)scripts/ids.py"
@@ -81,9 +88,12 @@ links-check: ## Fail when an id in a document is not a link
 
 # The board checks in one target. make test runs it, so the gates and CI
 # fail on a repeated id, an id above its counter, and an id that is not a
-# link. report.mk of r-project-report adds test-ids, the test-id check.
+# link, and on an index that differs from make toon. report.mk of
+# r-project-report adds test-ids, the test-id check.
 # help-group: Board
-board-check: ids links-check ## Fail on a bad id, an id that is no link, or a test with no id
+board-check: ids links-check ## Fail on a bad id, an id that is no link, an old index, or a test with no id
+
+board-check: toon-check
 
 test: board-check
 

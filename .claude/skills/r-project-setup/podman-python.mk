@@ -18,6 +18,11 @@ PYTHON_GID := $(shell id -g)
 # this stays empty.
 PYTHON_USERNS := $(shell [ "$$(uname -s)" = Linux ] && [ "$$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = true ] && echo --userns=keep-id)
 
+# PYTHON_RUN_ARGS holds extra podman run arguments of PYTHON, such as
+# -e variables, another -v, or another PYTHONPATH. They come last, so a
+# later -e replaces an earlier one. Host mode ignores them.
+PYTHON_RUN_ARGS ?=
+
 # TOOLS says where Make runs a tool. podman, the default, runs each tool
 # in its image. host runs the same tool from the PATH of this machine,
 # for a machine without Podman, such as a cloud session. tools.mk has the
@@ -30,7 +35,7 @@ else
 PYTHON = podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
 	-e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/work/src \
 	-v "$(CURDIR)":/work:Z -w /work \
-	$(PYTHON_IMAGE) python3
+	$(PYTHON_RUN_ARGS) $(PYTHON_IMAGE) python3
 endif
 
 .PHONY: py

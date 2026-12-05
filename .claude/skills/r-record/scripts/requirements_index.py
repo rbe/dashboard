@@ -103,9 +103,13 @@ def render(found: list[dict[str, str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def index(root: Path) -> tuple[Path, str]:
+    """Return the path and the text of the requirements index."""
+    return root / "docs" / "requirements-index.toon", render(rows(root))
+
+
 def write(root: Path) -> Path:
-    text = render(rows(root))
-    destination = root / "docs" / "requirements-index.toon"
+    destination, text = index(root)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text, encoding="utf-8")
     return destination
