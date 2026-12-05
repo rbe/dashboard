@@ -87,12 +87,17 @@ def render(found):
     return "\n".join(lines) + "\n"
 
 
+def index(root):
+    """Return the path and the text of the ADR index of the repository."""
+    adr_dir = root / "docs" / "adr"
+    return adr_dir / "index.toon", render(rows(adr_dir))
+
+
 def main():
     root = repo_root(Path.cwd())
-    adr_dir = root / "docs" / "adr"
-    adr_dir.mkdir(parents=True, exist_ok=True)
-    text = render(rows(adr_dir))
-    (adr_dir / "index.toon").write_text(text, encoding="utf-8")
+    destination, text = index(root)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text, encoding="utf-8")
     return 0
 
 

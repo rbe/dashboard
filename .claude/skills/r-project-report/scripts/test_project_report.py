@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,7 @@ changed_tests = load("changed_tests", HERE / "changed_tests.py")
 node_cover_map = load("node_cover_map", HERE / "node_cover_map.py")
 jacoco_cover_map = load("jacoco_cover_map", HERE / "jacoco_cover_map.py")
 go_cover_map = load("go_cover_map", HERE / "go_cover_map.py")
+shell_cover_map = load("shell_cover_map", HERE / "shell_cover_map.py")
 pytest_cover = load("pytest_cover", HERE / "pytest_cover.py")
 jacoco_repo_paths = load("jacoco_repo_paths", HERE / "jacoco_repo_paths.py")
 jacoco_summary = load("jacoco_summary", HERE / "jacoco_summary.py")
@@ -411,6 +413,128 @@ class ChangedTestsTest(unittest.TestCase):
             self.assertEqual(named["internal/fmt/fmt_test.go"], "D-1")
             self.assertIsNone(named["internal/ui/ui_test.go"])
 
+    def test_a_bats_file_covers_the_scripts_its_tests_ran(self):
+        """id: R-164"""
+        report = (
+            '<?xml version="1.0" ?>\n<coverage><packages><package name="bats">'
+            "<classes>{classes}</classes></package></packages></coverage>\n"
+        )
+        script = '<class name="{name}" filename="{path}"><lines>{lines}</lines></class>'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tool", "#!/bin/bash\n")
+            write(root, "lib/helper.sh", "#!/bin/bash\n")
+            write(root, "tests/tool.bats", "# id: D-1\n")
+            write(root, "tests/deep/helper.bats", "# id: D-1\n")
+            kcov = root / "build/coverage/kcov"
+            write(
+                kcov,
+                "tests_tool.bats/bats.abc/cobertura.xml",
+                report.format(
+                    classes=script.format(
+                        name="tool",
+                        path="/work/tool",
+                        lines='<line number="2" hits="3"/><line number="5" hits="0"/>',
+                    )
+                    + script.format(
+                        name="elsewhere",
+                        path="/usr/lib/elsewhere.sh",
+                        lines='<line number="1" hits="1"/>',
+                    )
+                ),
+            )
+            write(
+                kcov,
+                "tests_deep_helper.bats/bats.def/cobertura.xml",
+                report.format(
+                    classes=script.format(
+                        name="tool",
+                        path=f"{root.as_posix()}/tool",
+                        lines='<line number="2" hits="0"/><line number="5" hits="2"/>',
+                    )
+                    + script.format(
+                        name="helper",
+                        path="/work/lib/helper.sh",
+                        lines='<line number="1" hits="0"/>',
+                    )
+                ),
+            )
+            write(
+                kcov,
+                "tests_tool.bats/kcov-merged/cobertura.xml",
+                report.format(
+                    classes=script.format(
+                        name="merged",
+                        path="/work/merged.sh",
+                        lines='<line number="1" hits="9"/>',
+                    )
+                ),
+            )
+            by_test, lines = shell_cover_map.covered(kcov, root)
+            self.assertEqual(
+                by_test,
+                {
+                    "tests/tool.bats": {"tool", "tests/tool.bats"},
+                    "tests/deep/helper.bats": {"tool", "tests/deep/helper.bats"},
+                },
+            )
+            self.assertEqual(lines["tool"], {2: 3, 5: 2})
+            self.assertEqual(lines["lib/helper.sh"], {1: 0})
+            self.assertNotIn("merged", lines)
+            self.assertNotIn("/usr/lib/elsewhere.sh", lines)
+            xml = shell_cover_map.cobertura(lines)
+            self.assertIn('filename="lib/helper.sh"', xml)
+            self.assertIn('<line number="5" hits="2"/>', xml)
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                self.assertEqual(shell_cover_map.main(["shell_cover_map.py"]), 0)
+                shutil.rmtree(kcov)
+                errors = io.StringIO()
+                with redirect_stderr(errors):
+                    self.assertEqual(shell_cover_map.main(["shell_cover_map.py"]), 1)
+            finally:
+                os.chdir(previous)
+            self.assertIn("no kcov report", errors.getvalue())
+            self.assertTrue((root / "build/coverage/coverage.xml").is_file())
+            chosen = select_tests.select(
+                ["tool"], json.loads((root / "build/coverage/covered.json").read_text())
+            )
+            self.assertEqual(chosen, ["tests/deep/helper.bats", "tests/tool.bats"])
+
+    def test_a_bats_run_that_ran_no_script_fails_the_map(self):
+        """id: R-164"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tests/tool.bats", "# id: D-1\n")
+            write(
+                root,
+                "build/coverage/kcov/tests_tool.bats/bats.abc/cobertura.xml",
+                '<coverage><packages><package name="bats"><classes/></package>'
+                "</packages></coverage>\n",
+            )
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                errors = io.StringIO()
+                with redirect_stderr(errors):
+                    self.assertEqual(shell_cover_map.main(["shell_cover_map.py"]), 1)
+            finally:
+                os.chdir(previous)
+            self.assertIn("no bats test ran a script", errors.getvalue())
+
+    def test_a_bats_test_file_names_its_id_in_a_comment(self):
+        """id: R-63 R-164"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root, "tests/tool.bats", "#!/usr/bin/env bats\n# id: D-1\n\n@test")
+            write(root, "tests/other.bats", '@test "x" {\n  true\n}\n')
+            named = {
+                proof.path: proof.requirement_id for proof in requirements.proofs(root)
+            }
+            self.assertEqual(named["tests/tool.bats"], "D-1")
+            self.assertIsNone(named["tests/other.bats"])
+
     def test_the_print_mode_names_the_chosen_tests_and_runs_none(self):
         """id: R-2"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -741,7 +865,10 @@ class GeneralRulesTest(unittest.TestCase):
             self.assertIn("Run `make old-board` before the first skill.", text)
             self.assertIn("the only skill is `r-migrate-docs`", text)
             self.assertIn("`r-record` writes every id and every board document.", text)
-            self.assertIn("Run `make toon` before you read an index.", text)
+            self.assertIn(
+                "Read committed `make toon` indexes without a run.",
+                text,
+            )
 
     def test_a_requirements_repository_reads_the_requirements_index(self):
         """id: R-54"""
@@ -1482,7 +1609,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             "`upgrade.md`",
         ):
             self.assertIn(sentence, text)
-        for language in ("node", "python", "jvm", "go"):
+        for language in ("node", "python", "jvm", "go", "shell"):
             text = self.skill_text(f"r-{language}")
             self.assertIn("references/upgrade.md", text)
             reference = ROOT / "skills" / f"r-{language}" / "references" / "upgrade.md"
@@ -2870,6 +2997,7 @@ HELP_GROUP_OF = {
     "old-board-delete": "Board",
     "board-numbers": "Board",
     "toon": "Board",
+    "toon-check": "Board",
     "ids": "Board",
     "id": "Board",
     "id-raise": "Board",
@@ -2909,6 +3037,7 @@ HELP_GROUP_OF = {
     "python-tooling": "Tools",
     "go": "Tools",
     "go-tooling": "Tools",
+    "shell-tooling": "Tools",
     "wrapper": "Tools",
     "jvm-tooling": "Tools",
     "podman-socket": "Tools",
@@ -3167,12 +3296,34 @@ class HelpGroupsTest(unittest.TestCase):
 LANGUAGE_FILES = {
     "r-node/node.mk": {
         "targets": ["npm", "node-tooling"],
-        "variables": ["NODE", "NODE_IMAGE", "NODE_VERSION", "NODE_DEV_TOOLS"],
+        "variables": [
+            "NODE",
+            "NODE_IMAGE",
+            "NODE_VERSION",
+            "NODE_DEV_TOOLS",
+            "NODE_RUN_ARGS",
+            "NODE_WORKDIR",
+            "NODE_USER",
+        ],
     },
     "r-python/python.mk": {"targets": ["python-tooling"], "variables": []},
     "r-go/go.mk": {
         "targets": ["go", "go-tooling"],
         "variables": ["GO_IMAGE", "GO_CACHE", "GO_OPTS", "GO_RUN", "GO", "MODULE"],
+    },
+    "r-shell/shell.mk": {
+        "targets": ["shell-tooling"],
+        "variables": [
+            "SHFMT_IMAGE",
+            "SHELLCHECK_IMAGE",
+            "BATS_IMAGE",
+            "KCOV_IMAGE",
+            "SHFMT",
+            "SHELLCHECK",
+            "BATS",
+            "SHELL_BASH",
+            "KCOV",
+        ],
     },
     "r-jvm/jvm.mk": {
         "targets": ["wrapper", "jvm-tooling", "podman-socket"],
@@ -3181,6 +3332,7 @@ LANGUAGE_FILES = {
             "GRADLE_VERSION",
             "GRADLE_IMAGE",
             "GRADLE_RUN",
+            "GRADLE_RUN_ARGS",
             "PODMAN_SOCKET",
         ],
     },
@@ -3194,6 +3346,11 @@ LANGUAGE_TEMPLATES = (
     ),
     ("r-go/templates/Makefile.golang", "r-go/go.mk", "r-project-setup/project.mk"),
     ("r-jvm/templates/Makefile.gradle", "r-jvm/jvm.mk", "r-project-setup/project.mk"),
+    (
+        "r-shell/templates/Makefile.shell",
+        "r-shell/shell.mk",
+        "r-project-setup/project.mk",
+    ),
 )
 
 
@@ -3235,6 +3392,55 @@ class LanguageIncludeFileTest(unittest.TestCase):
         self.assertRegex(text, r"(?m)^run: ## ")
         self.assertRegex(text, r"(?m)^ARGS \?=$")
 
+    def test_the_shell_template_names_the_scripts_the_tools_and_the_install_targets(
+        self,
+    ):
+        """id: R-163"""
+        text = self.read("r-shell/templates/Makefile.shell")
+        self.assertRegex(text, r"(?m)^SHELL_FILES = ")
+        self.assertRegex(text, r"(?m)^PREFIX \?= \$\(HOME\)/\.local$")
+        self.assertRegex(text, r"(?m)^INSTALL_FILES = \$\(SHELL_FILES\)$")
+        self.assertRegex(text, r"(?m)^install: ## ")
+        self.assertRegex(text, r"(?m)^uninstall: ## ")
+        include = text.index("include .claude/skills/r-project-setup/project.mk")
+        for variable, tool in (
+            ("BUILD_CMD", "bash -n"),
+            ("TEST_CMD", "$(BATS)"),
+            ("FORMAT_CMD", "$(SHFMT) -d"),
+            ("FORMAT_FIX_CMD", "$(SHFMT) -w"),
+            ("LINT_CMD", "$(SHELLCHECK)"),
+            ("COVERAGE_CMD", "$(KCOV)"),
+            ("TEST_CHANGED_CMD", "$(BATS) $$chosen"),
+        ):
+            match = re.search(rf"(?ms)^{variable} = (.*?)(?=^\S)", text)
+            self.assertIsNotNone(match, variable)
+            self.assertLess(match.start(), include, variable)
+            self.assertIn(tool, match.group(1), variable)
+        self.assertRegex(text, r"(?m)^INTEGRATION_CMD = true$")
+        self.assertIn("scripts/shell_cover_map.py", text)
+        self.assertIn("scripts/changed_tests.py --print", text)
+
+    def test_the_shell_tools_are_pinned_and_kcov_runs_the_bats_of_the_bats_image(
+        self,
+    ):
+        """id: R-163 R-164"""
+        shell = self.read("r-shell/shell.mk")
+        for line in (
+            "SHFMT_IMAGE ?= docker.io/mvdan/shfmt:v3.10.0",
+            "SHELLCHECK_IMAGE ?= docker.io/koalaman/shellcheck-alpine:v0.10.0",
+            "BATS_IMAGE ?= docker.io/bats/bats:1.11.1",
+            "KCOV_IMAGE ?= docker.io/kcov/kcov:v42",
+            "KCOV_BATS ?= $(BATS_MOUNT)/opt/bats/bin/bats",
+        ):
+            self.assertIn("\n" + line + "\n", shell)
+        self.assertNotRegex(shell, r"(?m)^[A-Z_]+_IMAGE \?= .*:latest$")
+        for image in re.findall(r"(?m)^[A-Z_]+_IMAGE \?= (\S+)$", shell):
+            self.assertRegex(image, r":v?\d", image)
+        kcov = re.search(r"(?m)^KCOV \?= (.+)$", shell).group(1)
+        self.assertIn("--mount type=image,source=$(BATS_IMAGE)", kcov)
+        self.assertIn("destination=$(BATS_MOUNT)", kcov)
+        self.assertIn("$(KCOV_IMAGE) kcov", kcov)
+
     def test_the_pipeline_node_template_gives_node_mk_the_image_it_needs(self):
         """id: R-122"""
         template = self.read("r-github-pipeline/templates/Makefile.image")
@@ -3265,7 +3471,7 @@ class LanguageIncludeFileTest(unittest.TestCase):
             )
             for variable in spec["variables"]:
                 self.assertRegex(
-                    text, rf"(?m)^{variable} \?= ", f"{language} {variable}"
+                    text, rf"(?m)^{variable} \?=( |$)", f"{language} {variable}"
                 )
                 self.assertNotRegex(
                     outside_host_mode,

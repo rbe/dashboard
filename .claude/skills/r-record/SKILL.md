@@ -20,7 +20,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 7. If a stage asks for its section, write it in sentences: what the stage did, each gate with its result, and what the stage left alone. Replace `Not invoked yet.` and keep the heading. Update the frontmatter lists.
 8. If another skill asks for its line, add the line to the section of the stage that runs, as `python: the language skill for the Python files.` or `security: no listener, no secret.` Add the skill name to `skills` in the frontmatter. That skill opens no history file. If no history file is open, add no line.
 9. If a document or a table row is deleted, delete it and nothing else. The counter keeps its number. No document is rewritten.
-10. If ADR frontmatter, a file of `docs/requirements/`, or the set of installed skills changed, run `make toon`. If `make toon` fails, read `references/indexes.md`.
+10. If ADR frontmatter, a file of `docs/requirements/`, or the set of installed skills changed, run `make toon` and commit the indexes with the change. If `make toon` fails, read `references/indexes.md`.
 </steps>
 </mode>
 

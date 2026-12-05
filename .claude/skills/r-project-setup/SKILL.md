@@ -13,20 +13,20 @@ This skill owns the Make contract: the Makefile, the standard targets, `CLAUDE.m
 <steps>
 1. Ask the owner how the project ships: as a binary, as a container image, as a library package, or with the merge only. A project that ships nothing answers with the merge only. Copy no template before the answer.
 2. Write the Makefile.
-   - If the project has no Makefile, ask which installed language skill the project uses. Write the Makefile from the template of that skill with the file tool: `templates/Makefile.python` in `r-python`, `templates/Makefile.node` in `r-node`, `templates/Makefile.gradle` in `r-jvm`, or `templates/Makefile.golang` in `r-go`. Write the other files that the comment at the top of the template names the same way. The template includes the language file of that skill after `project.mk`: `node.mk`, `python.mk`, `go.mk`, or `jvm.mk`. That file has the language targets, so the Makefile holds no copy of them.
+   - If the project has no Makefile, ask which installed language skill the project uses. Write the Makefile from the template of that skill with the file tool: `templates/Makefile.python` in `r-python`, `templates/Makefile.node` in `r-node`, `templates/Makefile.gradle` in `r-jvm`, `templates/Makefile.golang` in `r-go`, or `templates/Makefile.shell` in `r-shell`. Write the other files that the comment at the top of the template names the same way. The template includes the language file of that skill after `project.mk`: `node.mk`, `python.mk`, `go.mk`, `jvm.mk`, or `shell.mk`. That file has the language targets, so the Makefile holds no copy of them.
    - For an existing Makefile, add only the lines of the template that it lacks.
    - The Makefile sets the variables, then includes `.claude/skills/r-project-setup/project.mk` before any target. If it includes `.claude/skills/r-github-pipeline/sdlc.mk`, leave this include out. That file provides `help` and the same targets.
 3. Fill the command variables. Read `references/makefile.md` for the variables. Read `references/setup-cases.md`, "A command variable", before you set one, and when a recipe runs a tool on the host.
 4. If the Makefile came from a template in this run, or a file that the tooling target writes is missing, run the tooling target that the language skill names.
-5. Add each missing line to `.gitignore`: `build/`, `apm_modules/`, `docs/adr/index.toon`, `docs/skill-index.toon`, and the lines that the tooling reference of the language skill names.
-6. Run `make toon`. Step 7 fills the brackets of the template from `docs/skill-index.toon`.
+5. Add each missing line to `.gitignore`: `build/`, `apm_modules/`, and the lines that the tooling reference of the language skill names. Remove a line that ignores `docs/adr/index.toon`, `docs/requirements-index.toon`, or `docs/skill-index.toon`. Git holds those indexes.
+6. Run `make toon`. Step 10 commits the indexes. Step 7 fills the brackets of the template from `docs/skill-index.toon`.
 7. Write `CLAUDE.md`. If the file is missing, copy `templates/CLAUDE.md` and fill each bracket from the project and from `docs/skill-index.toon`. The answer of step 1 is the ship sentence. If the file exists, read `references/setup-cases.md`, "An existing `CLAUDE.md`".
 8. Make each item of `<checks>` true, in order. Stop at the first item that cannot be made true.
    - Write a missing `.editorconfig` from `templates/editorconfig`.
    - Set `FORMAT_CMD`, `FORMAT_FIX_CMD`, `LINT_CMD`, and `INTEGRATION_CMD` as step 3 says. Leave an integration test out of `TEST_CMD`.
    - If a test has no id, read `references/setup-cases.md`, "A test with no id".
 9. If each required command variable is set, or the Makefile defines that target, run `make setup`. Otherwise leave the run for later and name the empty variable.
-10. Commit every file that this mode wrote, and each of these that exists: the manifest and its lockfile, `.claude/skills/`, `apm.yml`, and `apm.lock.yaml`. Push.
+10. Commit every file that this mode wrote, and each of these that exists: the indexes that `make toon` writes, the manifest and its lockfile, `.claude/skills/`, `apm.yml`, and `apm.lock.yaml`. Push.
 </steps>
 <rules>
 - Do not define a target of the Make contract again after the include. Those targets are `setup`, `build`, `test`, `editorconfig`, `format`, `format-fix`, `lint`, `integration`, `coverage`, `test-changed`, `help`, and `doctor`. To change what one does, set its command variable before the include.
@@ -67,7 +67,7 @@ This skill owns the Make contract: the Makefile, the standard targets, `CLAUDE.m
 - The project includes the installed `project.mk`. Do not keep a copy at the repository root or elsewhere.
 - If the Makefile lacks the include of `project.mk` or `sdlc.mk`, run `make -f .claude/skills/<skill>/<file>.mk <target>`.
 - Podman: `make build` and `make test` call Podman. `make run` exists only where a language template defines it. A recipe calls `git`, `podman`, and the tools of POSIX `sh`, such as `sed`, `awk`, `grep`, `find`, and `tar`. `setup` runs `make doctor`, then `SETUP_CMD`.
-- Host mode: with `TOOLS=host`, each command variable runs its tool from `PATH` in place of Podman. `make host-tools` installs the pinned shared tools. A command variable of a project uses `$(PYTHON)`, `$(RUFF)`, `$(COVERAGE_PYTHON)`, `$(NODE)`, `$(GO)`, or `$(GRADLE_RUN)`, not a literal `podman run`, so host mode reaches it.
+- Host mode: with `TOOLS=host`, each command variable runs its tool from `PATH` in place of Podman. `make host-tools` installs the pinned shared tools. A command variable of a project uses `$(PYTHON)`, `$(RUFF)`, `$(COVERAGE_PYTHON)`, `$(NODE)`, `$(GO)`, `$(GRADLE_RUN)`, `$(SHFMT)`, or `$(BATS)`, not a literal `podman run`, so host mode reaches it. To add `-e`, `-v`, or a user to a runner, set `PYTHON_RUN_ARGS`, `NODE_RUN_ARGS`, `NODE_WORKDIR`, `NODE_USER`, or `GRADLE_RUN_ARGS`, and keep the runner.
 - Make 3.81 recipes: the system `make` stays GNU Make 3.81, also on macOS. Use no `.ONESHELL` and no Make 4 function (`$(file ...)`, `$(guile ...)`, `!=`). Each recipe line is one POSIX shell, joined with backslashes. A shell `$` is `$$`. The recipe is the command; add no shell-script wrapper.
 </rules>
 

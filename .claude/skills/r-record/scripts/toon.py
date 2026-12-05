@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Write the document index and the installed-skill index.
+"""Write or check the document index and the installed-skill index.
 
 A product repository gets the ADR index. A repository that keeps
 docs/requirements/ and no ADR file gets the requirements index
 instead. When both are present, the ADR index is the one that is written.
+
+Git holds the indexes, so an agent can read them in every environment.
+`toon.py check` writes nothing and fails when a committed index differs
+from the text that `make toon` writes.
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -32,23 +35,48 @@ def uses_requirements_list(root: Path) -> bool:
     )
 
 
-def write_indexes(root: Path) -> None:
+def indexes(root: Path) -> list[tuple[Path, str]]:
+    """Return the path and the text of each index that make toon writes."""
     adr_index, requirements_index, skill_index = load()
-    if uses_requirements_list(root):
-        requirements_index.write(root)
-    else:
-        previous = Path.cwd()
-        try:
-            os.chdir(root)
-            adr_index.main()
-        finally:
-            os.chdir(previous)
-    skill_index.write(root)
+    document = (
+        requirements_index.index(root)
+        if uses_requirements_list(root)
+        else adr_index.index(root)
+    )
+    return [document, skill_index.index(root)]
 
 
-def main():
+def write_indexes(root: Path) -> None:
+    for destination, text in indexes(root):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text, encoding="utf-8")
+
+
+def stale_indexes(root: Path) -> list[Path]:
+    """Return each index whose file differs from the text make toon writes."""
+    stale = []
+    for destination, text in indexes(root):
+        if not destination.is_file() or destination.read_text(encoding="utf-8") != text:
+            stale.append(destination)
+    return stale
+
+
+def check(root: Path) -> int:
+    stale = stale_indexes(root)
+    for destination in stale:
+        print(
+            f"toon-check: {destination.relative_to(root)} differs from make toon. "
+            "Run make toon and commit the file.",
+            file=sys.stderr,
+        )
+    return 1 if stale else 0
+
+
+def main(argv: list[str] | None = None) -> int:
     _adr_index, _requirements_index, skill_index = load()
     root = skill_index.repo_root(Path.cwd())
+    if argv == ["check"]:
+        return check(root)
     write_indexes(root)
     errors = skill_index.name_errors(root) + skill_index.yaml_errors(root)
     for error in errors:
@@ -57,4 +85,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

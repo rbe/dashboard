@@ -162,9 +162,13 @@ def render(found):
     return "\n".join(lines) + "\n"
 
 
+def index(root):
+    """Return the path and the text of the skill index of the repository."""
+    return root / "docs" / "skill-index.toon", render(rows(root))
+
+
 def write(root):
-    text = render(rows(root))
-    destination = root / "docs" / "skill-index.toon"
+    destination, text = index(root)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(text, encoding="utf-8")
     return destination

@@ -193,6 +193,7 @@ class CheckDocsTest(unittest.TestCase):
         owners = {
             "r-node": ("npm", "node-tooling"),
             "r-python": ("python-tooling",),
+            "r-shell": ("shell-tooling",),
             "r-go": ("go", "go-tooling"),
             "r-jvm": ("wrapper", "jvm-tooling", "podman-socket"),
         }

@@ -7,7 +7,8 @@
 #
 # Node and npm run through $(NODE), which is Podman on this machine.
 # A project that sets NODE, NODE_IMAGE, NODE_VERSION, or NODE_DEV_TOOLS
-# before the include keeps its value.
+# before the include keeps its value. A project that only adds arguments
+# sets NODE_RUN_ARGS, NODE_WORKDIR, or NODE_USER and keeps this NODE.
 #
 # A new project, or a project with no Prettier and no ESLint yet, runs
 #   make node-tooling
@@ -34,13 +35,28 @@ NODE_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm-slim
 # comes from tools.mk: the repository name of the remote origin, else
 # the directory name.
 NODE_DEV_TOOLS ?= prettier eslint @eslint/js globals
-NODE ?= podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) -e HOME=/tmp -e CI \
+# The hooks of a project, each one set before or after the include:
+# NODE_RUN_ARGS holds extra podman run arguments, such as -e variables or
+# a CA mount. NODE_WORKDIR is the folder in the container where the
+# command runs, /work or a folder below it, for a package.json in a
+# subfolder. NODE_USER is the user of the container. Empty runs the
+# image default, which is root, for a project whose npm install needs
+# apt-get. The arguments come last, so a later -e or -w replaces an
+# earlier one.
+NODE_RUN_ARGS ?=
+NODE_WORKDIR ?= /work
+NODE_USER ?= --user $(PYTHON_UID):$(PYTHON_GID)
+NODE ?= podman run --rm $(if $(strip $(NODE_USER)),$(PYTHON_USERNS) $(NODE_USER)) -e HOME=/tmp -e CI \
 	-e NODE_V8_COVERAGE -e npm_config_cache=/tmp/npm-cache \
-	-e npm_config_update_notifier=false -v "$(CURDIR)":/work:Z -w /work $(NODE_IMAGE)
+	-e npm_config_update_notifier=false $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w $(NODE_WORKDIR) \
+	$(NODE_RUN_ARGS) $(NODE_IMAGE)
 # Host mode (TOOLS=host of podman-python.mk): node and npm run from PATH.
-# It replaces a NODE that the project set before the include.
+# It replaces a NODE that the project set before the include. A
+# NODE_WORKDIR below /work makes the command cd into the same folder
+# below the project root. NODE_RUN_ARGS and NODE_USER do not apply.
+NODE_SUBDIR = $(patsubst /work%,%,$(NODE_WORKDIR))
 ifeq ($(value TOOLS),host)
-NODE = env npm_config_update_notifier=false
+NODE = $(if $(NODE_SUBDIR),sh -c 'cd "$(CURDIR)$(NODE_SUBDIR)" && exec env npm_config_update_notifier=false "$$0" "$$@"',env npm_config_update_notifier=false)
 endif
 
 .PHONY: npm

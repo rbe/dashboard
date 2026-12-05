@@ -79,6 +79,9 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `APM_VERSION` | The APM version of `skills-install` and `skills-update`. Default `0.36.1` |
 | `DIFF_COVER_IMAGE` | The image that runs diff-cover. It has git and Python. Default `docker.io/library/python:3.13` |
 | `PODMAN_NET_ARGS` | Extra `podman` arguments of a container that reads the network (APM, the GitHub CLI, and the `pip` runs of diff-cover and coverage), such as a CA mount behind a proxy |
+| `PYTHON_RUN_ARGS` | Extra `podman run` arguments of `$(PYTHON)`, such as `-e` variables, another `-v`, or another `PYTHONPATH`. They come after the defaults and before the image. Host mode ignores them. A project sets this and keeps `$(PYTHON)`, and does not copy the `podman run` line |
+| `NODE_RUN_ARGS`, `NODE_WORKDIR`, `NODE_USER` | The hooks of `$(NODE)` in `r-node`: extra `podman run` arguments, the folder in the container (default `/work`, `/work/ui` for a `package.json` in `ui/`), and the user (default `--user <uid>:<gid>`, empty runs the image default, root) |
+| `GRADLE_RUN_ARGS` | Extra `podman run` arguments of `$(GRADLE_RUN)` in `r-jvm`, such as `--init` or `-e GITHUB_RUN_NUMBER`. They come at the end of `GRADLE_RUN`. Host mode ignores them |
 | `TOOLS` | Where Make runs a tool. `podman`, the default, runs it in its image. `host` runs it from `PATH`, with `build/host-tools/bin` first, for a machine without Podman, such as a cloud session. The image targets still need Podman. `podman-python.mk` defines it after the project lines, so a project line before the includes tests `ifeq ($(value TOOLS),host)`. `$(value ...)` reads the variable without the warning of `--warn-undefined-variables` |
 | `HOST_TOOLS_DIR` | Where `host-tools` installs. Default `build/host-tools` |
 | `RUFF` | Runs ruff, the formatter and linter of Python. A Python project uses it in `FORMAT_CMD` and `LINT_CMD` |

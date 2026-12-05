@@ -6,4 +6,4 @@ skill_index[8]{name,kind,order,files,names,stages}:
   r-observability,check,50,,,r-plan;r-review
   r-performance,check,60,,,r-plan;r-review
   r-node,language,,js;jsx;ts;tsx;mjs;cjs,,r-develop
-  r-shell,language,,sh,Makefile,r-develop
+  r-shell,language,,sh;bash;bats,Makefile,r-develop
