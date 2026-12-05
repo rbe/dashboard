@@ -13,7 +13,7 @@ The report is successful if the reader understands each sentence on the first re
 <steps>
 1. Collect the evidence. Read before you write. Write down each thing that you cannot read or run. It goes in the section "Not verified".
    - The repository: structure, entry points, configuration, tests.
-   - The history: `git log`, and the diffs of the period that the user names. If the user names no period, use the time since the last report in `reports/`, or the full history.
+   - The history: `git log`, and the diffs of the period that the user names. If the user names no period, use the time since the last report in `docs/reports/`, or the full history.
    - The board, each file when it exists: `docs/ROADMAP.md`, the files in `docs/requirements/`, the ADRs in `docs/adr/`, and the history files in `docs/history/`.
    - `build/project-report.md`, after you run `make project-report`, when `r-project-report` is installed.
    - The current chat, and the transcripts or notes that the user supplies.
@@ -32,7 +32,7 @@ The report is successful if the reader understands each sentence on the first re
    7. Decisions for you. Each item is a question that the human answers with a selection. Give the options, the effect of each option, and your recommendation with one reason.
    8. Glossary. Copy the rows of `docs/glossary.md` for each term that the report uses. The reader of the report then needs no other file.
 4. Read `references/cold-reader.md` and run the cold-reader check.
-5. Save the report as `reports/state-YYYY-MM-DD.md`. `make links` reads only `docs/`, so write each id in the report as a link by hand.
+5. Save the report as `docs/reports/state-YYYY-MM-DD.md`. Write each id as plain text, then run `make links`. It makes each id a link.
 6. For each choice with the board row `none` that must hold, ask `r-record` where it goes. A decision that need not hold gets no row. For each defect of section 6 and each question of section 7, ask `r-record` for a roadmap row of the kind `defect` or `question`.
 7. In the chat, give the summary, the list "Decisions for you", and the rows that `r-record` added. Do not repeat the full report.
 </steps>
