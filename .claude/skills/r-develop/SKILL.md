@@ -43,4 +43,7 @@ The general rules in `CLAUDE.md` apply.
   The collection tests these files itself. A project copy of such a test fails on each upgrade.
 - A test does not mock the step whose failure it tests. A mock of that step hides the fault, and the suite stays green. Stub the edge of the system, such as the network or the disk, and run the step itself.
 - If code and a document must differ for a short time because of the merge order, the document gets a block `Temporary (until #NNN)`. The block names the gap, the reason, and the condition that removes it. The change that closes the gap removes the block.
+- A dependency on another repository names a tag, or a commit on the default branch of that repository.
+  If the change must pin a commit of a pull request that is not merged, the pin gets a block `Temporary (until <owner/repo>#NNN)`, and `r-review` opens the pull request as a draft.
+  After the merge and the tag, a closing pull request moves the pin to the tag.
 </rules>

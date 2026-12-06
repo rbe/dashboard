@@ -29,5 +29,8 @@ The general rules in `CLAUDE.md` apply.
 - The first line of a commit message is one sentence that says what the system now does.
 - A library with no package ships with the merge.
 - The owner creates a `v*` tag. This skill creates none.
+- If another repository pins a commit of the branch, merge with a merge commit, never with a squash or a rebase. A squash or a rebase removes the pinned commit from the default branch.
+- If the pull request has a block `Merge order`, merge only when each step that it waits for is done. If a later step pins a tag of this repository, tell the owner the tag and the commands that the block names.
+- If a draft pull request waits for this merge and the agent watches it, the agent marks it ready after the merge.
 - You may delete the branch of the slice after the merge.
 </rules>

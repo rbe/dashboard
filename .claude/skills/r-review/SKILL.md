@@ -12,7 +12,7 @@ The general rules in `CLAUDE.md` apply.
 <steps>
 1. Read `docs/skill-index.toon`. For each row whose `stages` names `r-review`, in file order, read that skill and run its checks. Write the line with the result, as `security: no secret in the diff, input checked.` If a check does not apply to this change, the line says why.
 2. Read `docs/adr/index.toon`. Open the ADRs that step 3 of `r-develop` selects. A change that breaks one of them is a finding.
-3. Run `make gates` once. It runs `make editorconfig`, `make format`, `make lint`, `make test`, `make integration`, and `make coverage`, and writes the stamp `build/gates.ok` only when all six pass. Write the result of each gate into the Review section.
+3. Run `make gates` once. It runs `make editorconfig`, `make format`, `make lint`, `make test`, `make integration`, and `make coverage`, and writes the stamp `build/gates.ok` only when all six pass. With `TOOLS=host`, it skips a gate of `CONTAINER_GATES` and lists it in `build/gates.skipped`. Write the result of each gate into the Review section, and a skipped gate as not run, with CI as its check.
 4. Check each test of the change against the test-id rule in `r-record`. If a test has an id in a path, stop.
 5. Check the change against each rule under "Gates" in the general rules, and compare the code with the pattern that `r-plan` named. A break of a rule is a finding. Code that ignores the pattern is a finding. Write the method rule, the name rule, and the pattern as one check.
 6. Run `make project-report` as steps 1 and 2 of `r-project-report` say. Stop also if a person edited `build/project-report.md`.
@@ -24,7 +24,8 @@ The general rules in `CLAUDE.md` apply.
 12. Ask `r-record` to write the Review section. The section holds the line for each check row, each finding, each gate that did not run, and what this change deliberately left alone.
 13. Commit the change and the history file on the one branch of the slice, with the staging rule of `r-release`. If `origin` exists, push the branch.
 14. If `.github/workflows` exists and `make help` lists `pull-request`, run `make pull-request`, then `make ci-status WAIT=1` for the pushed commit. If CI fails, the failure is a finding of this change, and the slice goes back to `r-develop`.
-15. Tell the owner that the pull request is ready for the test. Tell the owner to merge only after `r-release` has closed the task on this branch.
+15. If the task changes more than one repository, write the block `Merge order` into the body of each pull request of the task, as `references/merge-order.md` says. If the pull request pins a commit of a pull request that is not merged, make it a draft.
+16. Tell the owner that the pull request is ready for the test. Tell the owner to merge only after `r-release` has closed the task on this branch.
 </steps>
 
 <mode name="incident">
@@ -46,6 +47,10 @@ Run these steps only after a suspected loss of data, or after a wrong number tha
 - A divergence that the contract reference of `r-github-pipeline` lists as not allowed is a finding, also when an ADR records it.
 - `r-plan` chose the pattern. Do not name a different pattern.
 </rules>
+
+<references>
+- `references/merge-order.md`: the block `Merge order`, the draft rule, and an example. Read it when a task changes more than one repository.
+</references>
 
 <example>
 "Only one package starts the command" is behaviour of the code. It needs a test.
