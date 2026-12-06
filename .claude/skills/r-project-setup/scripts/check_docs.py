@@ -25,6 +25,7 @@ PLACEHOLDER_CHARACTERS = "<*{[$"
 # that does not install that skill is not told the target is missing.
 OPTIONAL_SKILL_TARGETS = {
     "r-github-pipeline": {
+        "check-tag",
         "ci",
         "ci-status",
         "image",

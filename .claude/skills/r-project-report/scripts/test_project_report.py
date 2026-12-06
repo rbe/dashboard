@@ -1567,6 +1567,13 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn(f" {image} ", start[0])
         self.assertIn(f"apm-cli=={version} ", start[0])
 
+    def test_the_collection_manifest_names_the_package_and_its_version(self):
+        """id: R-173"""
+        manifest = (ROOT / "apm.yml").read_text(encoding="utf-8")
+        self.assertRegex(manifest, r"(?m)^name: ralfskills$")
+        self.assertRegex(manifest, r"(?m)^version: \d+\.\d+\.\d+$")
+        self.assertNotRegex(manifest, r"(?m)^dependencies:")
+
     def test_the_readme_updates_the_skills_through_make(self):
         """id: R-72"""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

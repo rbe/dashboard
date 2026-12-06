@@ -71,7 +71,7 @@ PODMAN_NET_ARGS ?=
 # git and Python, so the host needs no apm and no Python. skills.mk
 # beside this file has the targets.
 APM_IMAGE ?= docker.io/library/python:3.13
-APM_VERSION ?= 0.36.1
+APM_VERSION ?= 0.39.4
 
 APM = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e GITHUB_APM_PAT -e GITHUB_TOKEN -e GH_TOKEN $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(APM_IMAGE) sh -c 'set -eu; git config --global --add safe.directory /work; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "apm-cli==$(APM_VERSION)"; PYTHONPATH=/tmp/py exec /tmp/py/bin/apm "$$@"' apm
 
