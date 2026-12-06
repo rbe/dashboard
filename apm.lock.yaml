@@ -6,7 +6,7 @@ dependencies:
   host: github.com
   resolved_commit: 4201b3dc82e3227760375a80002d2f29a45b73eb
   resolved_ref: v0.21.0
-  version: 0.0.0
+  version: unknown
   package_type: skill_bundle
   deployed_files:
   - .claude/hooks/ralfskills/hooks/scripts/block-bare-git-add.sh
