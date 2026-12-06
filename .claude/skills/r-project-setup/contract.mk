@@ -120,6 +120,12 @@ endif
 
 # test-changed is test-changed.mk beside this file.
 
+# CONTAINER_GATES names the gates that start containers, such as
+# integration. With TOOLS=host, make gates skips each of them, prints that
+# CI runs it, and lists it in build/gates.skipped. CI runs every gate.
+CONTAINER_GATES ?=
+GATE_RUN = $(if $(and $(filter host,$(TOOLS)),$(filter $(1),$(CONTAINER_GATES))),@mkdir -p build; printf '%s\n' "$(1)" >> build/gates.skipped; printf 'gates: %s skipped with TOOLS=host. CI runs it because it starts containers.\n' "$(1)",$(THIS_MAKE) $(1))
+
 # The six gates in order. Only when all pass, the stamp build/gates.ok
 # gets the tree id of the working tree (scripts/tree-hash.sh). The pre-push
 # hook compares that id with the tree of the pushed commit, so a commit
@@ -127,13 +133,13 @@ endif
 # The first failing gate stops the recipe and leaves no stamp.
 # help-group: Gates
 gates: ## Run the six gates, then stamp the working tree
-	rm -f build/gates.ok
-	$(THIS_MAKE) editorconfig
-	$(THIS_MAKE) format
-	$(THIS_MAKE) lint
-	$(THIS_MAKE) test
-	$(THIS_MAKE) integration
-	$(THIS_MAKE) coverage
+	rm -f build/gates.ok build/gates.skipped
+	$(call GATE_RUN,editorconfig)
+	$(call GATE_RUN,format)
+	$(call GATE_RUN,lint)
+	$(call GATE_RUN,test)
+	$(call GATE_RUN,integration)
+	$(call GATE_RUN,coverage)
 	sh $(CONTRACT_DIR)/scripts/gates-stamp.sh write
 
 # Exits non-zero when build/gates.ok is missing or differs from the
