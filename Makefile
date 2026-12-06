@@ -85,17 +85,12 @@ LINT_CMD = set -eu; $(NODE_DEPS); $(NODE) npm exec -- eslint .
 # There is no integration entry. make test runs every test.
 INTEGRATION_CMD = true
 # Vitest writes lcov to build/coverage. Its workers write no V8 coverage,
-# so there is no coverage map, and test-changed asks Vitest for the tests
-# that import the changed files (ADR-0005).
+# so there is no coverage map. test-changed uses the r-node default, which asks
+# Vitest for the tests that import the changed files (ADR-0005).
 COVERAGE_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) npm test -- --coverage; \
 	REPORT=build/coverage/lcov.info $(DIFF_COVER)
-TEST_CHANGED_CMD = set -eu; \
-	$(NODE_DEPS); \
-	changed=$$(grep -E '\.(ts|tsx|mjs|js)$$' build/coverage/changed.txt | while read -r f; do if [ -f "$$f" ]; then printf '%s ' "$$f"; fi; done); \
-	if [ -z "$$changed" ]; then printf '%s\n' "test-changed: no changed source file. make test runs the full suite."; \
-	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE) npm exec -- vitest related --run $$changed; fi
 
 RENDER_DOCS = 1
 PUBLISH_IMAGE = 1
@@ -104,43 +99,21 @@ SDLC_JOBS ?= setup build test docs publish-container
 # The image targets come from container.mk. The smoke check reads the
 # API for the needle and the page for the React root.
 IMAGE_BUILD_ARGS = --build-arg NODE_VERSION=$(NODE_VERSION) --label org.opencontainers.image.title="$(NAME)"
-SMOKE_CMD = name=$(NAME)-smoke; \
-	podman rm -f "$$name" >/dev/null 2>&1 || true; \
-	podman run -d --name "$$name" -e PORT=$(PORT) "$(CI_IMAGE)" >/dev/null; \
-	ok=0; \
-	i=0; \
-	while [ "$$i" -lt 30 ]; do \
-	  if podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(API_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
-	  i=$$((i + 1)); sleep 1; \
-	done; \
-	if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)/" 2>/dev/null | grep -qF '$(SMOKE_PAGE_NEEDLE)'; then ok=0; printf '%s\n' 'smoke: the page / lacks SMOKE_PAGE_NEEDLE' >&2; fi; \
-	podman rm -f "$$name" >/dev/null 2>&1 || true; \
-	test "$$ok" = 1
+SMOKE_PATH = $(API_PATH)
+# run and stop come from container.mk. The board file stays on the host.
+RUN_IMAGE = 1
+RUN_PREPARE = mkdir -p data
+RUN_ARGS = -e $(DATA_ENV)=/app/$(DATA_FILE) -v "$(CURDIR)/data:/app/data:Z"
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-node/node.mk
 
 # Project targets.
 
-.PHONY: run stop clean contract-check
+.PHONY: clean contract-check
 
 contract-check: ## Check shared/openapi.json against the OrgMe subsystem contract
 	@set -eu; $(NODE_DEPS); $(NODE) npm run --silent contract-check
-
-run: image ## Run detached on https://127.0.0.1:HOST_PORT
-	@test "$(HOST_PORT)" -gt 1024 || { echo "HOST_PORT $(HOST_PORT) must be above 1024." >&2; exit 1; }
-	@mkdir -p data
-	@podman rm -f $(NAME) >/dev/null 2>&1 || true
-	podman run -d --name $(NAME) \
-		-p 127.0.0.1:$(HOST_PORT):$(PORT) \
-		-e PORT=$(PORT) \
-		-e $(DATA_ENV)=/app/$(DATA_FILE) \
-		-v "$(CURDIR)/data:/app/data:Z" \
-		"$(IMAGE)"
-	@echo "$(NAME) at https://127.0.0.1:$(HOST_PORT)"
-
-stop: ## Stop the detached container
-	@podman rm -f $(NAME) >/dev/null 2>&1 || true
 
 clean: ## Remove build/, dist/, and node_modules/
 	rm -rf build dist node_modules

@@ -2,7 +2,7 @@
 
 ## Jobs
 
-The job ids are `setup`, `build`, `test`, `docs` when the repository renders docs, `publish-container`, `publish-github` when the project releases a JAR, and `report`.
+The job ids are `setup`, `build`, `test`, `docs` when the repository renders docs (the Docs blocks of the template), `publish-container`, `publish-github` when the project releases a JAR, `skills-update`, and `report`. `skills-update` stands apart from the graph below: it needs no job, and `report` does not wait for it.
 
 ```
 setup ──┬── build ──┬── publish-container ──┐
@@ -11,8 +11,9 @@ setup ──┬── build ──┬── publish-container ──┐
         └── docs ───────────────────────────┘
 ```
 
-- `test` runs beside `build`. The `test` job runs `make test`.
-- `report` has `if: ${{ !cancelled() }}` and is the last job.
+- `test` runs beside `build`. The `test` job runs `make test`. `docs` runs beside them, needs `setup`, runs `make docs`, and uploads `build/docs` as the artifact `docs` for 14 days and its logs as `report-docs`.
+- `setup` uploads the directory `build/deps/` as the artifact `deps` (the Deps blocks). A project whose `make setup` packs its dependencies there, such as Node with `node_modules.tar` or Python, keeps these blocks, and `build`, `test`, and `docs` download the artifact into `build/deps`.
+- `report` has `if: ${{ !cancelled() && github.event_name != 'schedule' && inputs.job != 'skills-update' }}` and is the last job.
 - `setup` runs `make cleanup-actions-artifacts` before it uploads.
 - `setup` checks out the full history and then runs `make ci-scope`. The job output `board-only` comes from that step.
 - If a push changes only the files of `CI_BOARD_FILES` and the CI run of its base commit passed, `setup` skips `make setup`. Then `build` and `test` skip, and `publish-*` skips with them.
@@ -21,16 +22,18 @@ setup ──┬── build ──┬── publish-container ──┐
 
 ## Triggers and permissions
 
-- The triggers are `push` on every branch and `workflow_dispatch` with a `job` choice. There is no `pull_request` trigger and no tag trigger in `ci.yml`.
+- The triggers are `push` on every branch, `schedule` (`17 5 * * *`, every night), and `workflow_dispatch` with a `job` choice. There is no `pull_request` trigger and no tag trigger in `ci.yml`.
+- `schedule` and the choice `skills-update` run only the job `skills-update`. `setup` and `report` carry an `if:` that skips them for both, and `build`, `test`, `docs`, and `publish-*` skip with `setup`. `skills-update` runs `make skills-update-ci` with `GH_TOKEN` and `SKILLS_AUTO_MERGE` (the repository variable of the same name). It has the permissions `contents: write`, `pull-requests: write`, `actions: write`, and `checks: read`. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on.
+- The merge and the push of `make skills-update-ci` are made with the token of the workflow, and such an event starts no push run. The target therefore starts `ci.yml` with a `workflow_dispatch` of the job `report`, on the default branch after the merge, and on the branch `ralfskills-vX.Y.Z` after the push.
 - The default branch is `github.event.repository.default_branch`.
 - A `publish-*` job runs when `workflow_dispatch` selects it. On a push to the default branch it runs only when `vars.AUTO_PUBLISH == 'true'`. The reason is the GitHub quota of storage, artifacts, and minutes.
 - The condition stands in the `if:` of the job. No Make target reads `AUTO_PUBLISH`, and `SDLC_CI` has no publish target.
 - A manual publish also runs `build` and `test`, and it needs both to succeed.
-- The workflow cancels a run in progress only when the push is not on the default branch.
+- The workflow cancels a run in progress only when the push is not on the default branch. The concurrency group also holds `skills-update` for a scheduled run and for that job, so a scheduled run and a push run on the default branch never queue behind or replace each other.
 - Permissions: `contents: read` at the top, `actions: write` on `setup`, `packages: write` on `publish-container`, `contents: write` on `publish-github`.
 - The YAML contains no `./gradlew`, `npm`, `podman`, `python`, `tar`, `printf`, or `tee`. Gradle is `make build`. The registry login is `make login`.
 - The workflow `env` holds `IMAGE` and `SDLC_DEFAULT_BRANCH`, which is `github.event.repository.default_branch`. The Makefile sets `IMAGE` to the same image name.
-- The Node block of `templates/ci.yml` also holds `NODE_VERSION` at 24. A Gradle project deletes that block and uses the JDK of `r-jvm`.
+- The Node block of `templates/ci.yml` holds `NODE_VERSION` at 24. A Gradle project deletes that block and uses the JDK of `r-jvm`.
 - The workflow pins one runner label, `ubuntu-26.04`.
 
 ## Artifacts and retention

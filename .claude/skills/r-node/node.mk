@@ -59,6 +59,21 @@ ifeq ($(value TOOLS),host)
 NODE = $(if $(NODE_SUBDIR),sh -c 'cd "$(CURDIR)$(NODE_SUBDIR)" && exec env npm_config_update_notifier=false "$$0" "$$@"',env npm_config_update_notifier=false)
 endif
 
+# The default of test-changed for a project that runs Vitest: Vitest
+# selects the tests that import the changed files. NODE_DEPS is a shell
+# command that unpacks node_modules when the job has none. A project
+# that sets TEST_CHANGED_CMD, before or after this include, keeps its own.
+# test-changed.mk reads the variable when the recipe runs, so this default
+# works although the project includes sdlc.mk before this file.
+NODE_DEPS ?= true
+ifeq ($(strip $(value TEST_CHANGED_CMD)),)
+TEST_CHANGED_CMD = set -eu; \
+	$(NODE_DEPS); \
+	changed=$$(grep -E '\.(ts|tsx|mjs|js)$$' build/coverage/changed.txt | while read -r f; do if [ -f "$$f" ]; then printf '%s ' "$$f"; fi; done); \
+	if [ -z "$$changed" ]; then printf '%s\n' "test-changed: no changed source file. make test runs the full suite."; \
+	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE) npm exec -- vitest related --run $$changed; fi
+endif
+
 .PHONY: npm
 .PHONY: node-tooling
 

@@ -1850,7 +1850,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn("-e GH_TOKEN -e GITHUB_TOKEN", gh)
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", sdlc)
-        self.assertEqual(sdlc.count("$(GH) api"), 14)
+        self.assertEqual(sdlc.count("$(GH) api"), 19)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
             "cleanup-container-versions",
@@ -1990,11 +1990,15 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("image-ci", node.split("\nBUILD_CMD = ")[1].split("\n\n")[0])
-        self.assertRegex(node, r"(?m)^SMOKE_CMD = ")
+        # The HTTP smoke check is the default SMOKE_CMD of container.mk.
+        self.assertRegex(container, r"(?m)^SMOKE_CMD \?= ")
+        self.assertRegex(node, r"(?m)^SMOKE_PATH \?= ")
 
     def test_a_template_publishes_no_host_port_of_1024_or_lower(self):
         """id: R-115"""
-        publish = re.compile(r"(?:-p|--publish)[ =](?:[0-9.]+:)?(\$\(\w+\)|\d+):")
+        publish = re.compile(
+            r'(?:-p|--publish)[ =]"?(?:[0-9.]+:|\$\(\w+\):)?(\$\(\w+\)|\d+):'
+        )
         found = 0
         for path in self.makefiles():
             text = path.read_text(encoding="utf-8")
@@ -2008,11 +2012,11 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
                     host = default.group(1)
                 self.assertGreater(int(host), 1024, f"{path.name}: {match.group(0)}")
         self.assertGreaterEqual(found, 1)
-        node = (self.PIPELINE / "templates" / "Makefile.image").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("-p 127.0.0.1:$(HOST_PORT):$(PORT)", node)
-        self.assertIn('test "$(HOST_PORT)" -gt 1024', node)
+        # run and stop moved from the Node block into container.mk.
+        container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
+        self.assertIn('-p "$(RUN_BIND):$(HOST_PORT):$(PORT)"', container)
+        self.assertRegex(container, r"(?m)^RUN_BIND \?= 127\.0\.0\.1$")
+        self.assertIn('if [ "$(HOST_PORT)" -le 1024 ]', container)
         skill = (self.PIPELINE / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn(
             "- A container uses a standard port inside. A host binding of `make run`"
@@ -2317,7 +2321,8 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         )
         self.assertRegex(node, r'(?m)^SMOKE_PAGE_NEEDLE \?= id="root"$')
         self.assertRegex(node, r"(?m)^SMOKE_NEEDLE \?= ok$")
-        smoke = node.split("\nSMOKE_CMD = ")[1].split("\n\n")[0]
+        container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
+        smoke = container.split("\ndefine SMOKE_HTTP_CMD\n")[1].split("\nendef")[0]
         self.assertIn('"https://127.0.0.1:$(PORT)$(SMOKE_PATH)"', smoke)
         self.assertIn("grep -qF '$(SMOKE_NEEDLE)'", smoke)
         self.assertIn('"https://127.0.0.1:$(PORT)/"', smoke)
@@ -2503,11 +2508,13 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertLess(opened.index("pulls?head="), opened.index("-X POST"))
         self.assertLess(opened.index("exit 0"), opened.index("-X POST"))
         merge = sdlc.split("\npull-request-merge: ## ")[1].split("\n\n")[0]
-        self.assertIn('"repos/$$repo/commits/$$sha/check-runs', merge)
+        counts = sdlc.split("define SDLC_CHECK_COUNTS\n")[1].split("\nendef")[0]
+        self.assertIn('"repos/$$repo/commits/$$sha/check-runs', counts)
+        self.assertIn("$(SDLC_CHECK_COUNTS)", merge)
         self.assertIn('"$$total" -eq 0', merge)
         self.assertIn('$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge"', merge)
         self.assertIn("-f merge_method=merge", merge)
-        self.assertLess(merge.index("check-runs"), merge.index("-X PUT"))
+        self.assertLess(merge.index("SDLC_CHECK_COUNTS"), merge.index("-X PUT"))
         for target in ("pull-request", "pull-request-merge"):
             recipe = sdlc.split("\n" + target + ": ## ")[1].split("\n\n")[0]
             self.assertNotIn("$(GH) pr ", recipe)
@@ -3095,6 +3102,10 @@ HELP_GROUP_OF = {
     "host-tools": "Tools",
     "skills-install": "Tools",
     "skills-update": "Tools",
+    "skills-bump": "Tools",
+    "skills-update-ci": "Delivery",
+    "run": "Delivery",
+    "stop": "Delivery",
     "apm": "Tools",
     "gh-image": "Tools",
     "npm": "Tools",

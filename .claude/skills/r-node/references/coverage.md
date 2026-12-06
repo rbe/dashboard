@@ -18,7 +18,7 @@
 - A runner that shares one process between test files: `make test-changed` selects more tests, never fewer.
 - Vitest: the workers of Vitest write no V8 coverage. Do these 3 things:
   1. Leave the map step out of `coverage`.
-  2. Set the Makefile variable `TEST_CHANGED_CMD` to the value `vitest related --run` with the files in `build/coverage/changed.txt`. Vitest then selects the tests from its module graph.
+  2. Leave `TEST_CHANGED_CMD` unset. `node.mk` then gives the default `vitest related --run` with the files of `build/coverage/changed.txt` that still exist, and prints a note when there is none. Vitest selects the tests from its module graph. The default works when the project includes `node.mk` after `sdlc.mk`.
   3. Ask `r-record` where that choice goes, as a requirement row or an ADR.
 
 ## Vitest facts
