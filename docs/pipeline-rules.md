@@ -20,7 +20,5 @@ The app pipeline does not publish a GitHub release. `.github/workflows/publish-c
 
 Each entry names the shared rule, what differs, and why.
 
-- Rule: `build` saves the image tar and smokes the image. Here: the image smoke checks `/api/dashboard` for `not for git` and the page for `#root`. Why: a laptop and CI both prove the board server before the image tar is saved.
 - Rule: `.containerignore` lists `data/`. Here: the image copies `data/dashboard.example.md`, so the ignore lists `data/dashboard.md` and `data/tls` instead of all of `data/`. Why: the example board is part of the image, and the private board is not.
-- Rule: `test-changed` selects the tests from the coverage map. Here: `vitest related --run` selects them, as [ADR-0005](adr/ADR-0005.md) says. Why: the workers of Vitest write no V8 coverage per test file.
 - Rule: there is one workflow, `.github/workflows/ci.yml`. Here: `.github/workflows/publish-client.yml` packs `@rbe/dashboard-client`, creates a GitHub Release, and publishes it to GitHub Packages. It runs on `workflow_dispatch` and tags `client-v*`. It does not call `make` and does not build the container image. Why: a depending app installs the typed client from GitHub Packages, separate from the image pipeline.
