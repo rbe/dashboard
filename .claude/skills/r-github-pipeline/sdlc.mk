@@ -124,7 +124,7 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
 	publish-container publish-github image run stop clean gh-image \
-	ci-status ci-scope pull-request pull-request-merge \
+	ci-status ci-scope pull-request pull-request-merge skills-update-ci \
 	cleanup-container-versions cleanup-github-releases cleanup-actions-artifacts
 
 # $(call SDLC_LOG,job,goal)
@@ -180,6 +180,15 @@ branch=$$(git rev-parse --abbrev-ref HEAD); \
 if [ "$$branch" = HEAD ] || [ "$$branch" = "$(DEFAULT_BRANCH)" ]; then \
   echo "Check out the branch of the slice. The branch is '$$branch', and the default branch is $(DEFAULT_BRANCH)." >&2; exit 1; \
 fi
+endef
+
+# Sets total, pending, and failed: the number of check runs of the commit
+# $sha in $repo, those not completed, and those completed with a result
+# other than success, skipped, or neutral. Needs $repo, $sha, and tab.
+define SDLC_CHECK_COUNTS
+raw=$$($(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '[(.check_runs | length), ([.check_runs[] | select(.status != "completed")] | length), ([.check_runs[] | select(.status == "completed") | select((.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") | not)] | length)] | @tsv'); \
+counts=$$(printf '%s\n' "$$raw" | awk -F "$$tab" '{ t += $$1; p += $$2; f += $$3 } END { print t + 0, p + 0, f + 0 }'); \
+set -- $$counts; total=$$1; pending=$$2; failed=$$3
 endef
 
 # help-group: Delivery
@@ -283,9 +292,7 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 	sha=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$2 }'); \
 	if [ -z "$$number" ]; then echo "pull-request-merge: no open pull request from $$branch. Run make pull-request first." >&2; exit 1; fi; \
 	while :; do \
-	  raw=$$($(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '[(.check_runs | length), ([.check_runs[] | select(.status != "completed")] | length), ([.check_runs[] | select(.status == "completed") | select((.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") | not)] | length)] | @tsv'); \
-	  counts=$$(printf '%s\n' "$$raw" | awk -F "$$tab" '{ t += $$1; p += $$2; f += $$3 } END { print t + 0, p + 0, f + 0 }'); \
-	  set -- $$counts; total=$$1; pending=$$2; failed=$$3; \
+	  $(SDLC_CHECK_COUNTS); \
 	  if [ "$$failed" -gt 0 ] || [ "$$pending" -eq 0 ] || [ "$${WAIT:-}" != 1 ]; then break; fi; \
 	  tries=$$((tries + 1)); \
 	  if [ "$$tries" -ge "$(CI_WAIT_TRIES)" ]; then break; fi; \
@@ -294,6 +301,54 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 	if [ "$$total" -eq 0 ]; then echo "pull-request-merge: pull request $$number has no checks. Nothing merged." >&2; exit 1; fi; \
 	if [ "$$failed" -gt 0 ] || [ "$$pending" -gt 0 ]; then echo "pull-request-merge: the checks of pull request $$number did not pass. Nothing merged." >&2; exit 1; fi; \
 	$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message
+
+# The CI job skills-update runs this target on a schedule. A pull request
+# whose head branch starts with ralfskills-v is the update of a night
+# before. If its checks all passed, the target merges it, unless
+# SKILLS_AUTO_MERGE is false, and starts CI on the default branch,
+# because a merge made with the token of the workflow starts no push run.
+# If its checks failed or still run, the pull request waits for a human.
+# With no such pull request, the target runs skills-bump. A new tag gets
+# the branch ralfskills-vX.Y.Z, a commit of apm.yml, apm.lock.yaml, and
+# .claude, a pull request, and a dispatch of ci.yml on that branch,
+# because a push made with the token of the workflow starts no push run.
+# help-group: Delivery
+skills-update-ci: ## Match CI: merge the open RalfSkills update pull request when its checks passed, else open one for a new tag
+	@set -eu; \
+	$(SDLC_GH_REPO); \
+	$(THIS_MAKE) --no-print-directory gh-image; \
+	tab=$$(printf '\t'); \
+	def="$${SDLC_DEFAULT_BRANCH:-$(DEFAULT_BRANCH)}"; \
+	current=$$(git rev-parse --abbrev-ref HEAD); \
+	if [ "$$current" != "$$def" ]; then echo "skills-update-ci: the branch is '$$current'. The target runs on the default branch $$def only. Nothing changed."; exit 0; fi; \
+	row=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref] | @tsv'); \
+	if [ -n "$$row" ]; then \
+	  number=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$1 }'); \
+	  sha=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$2 }'); \
+	  head=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$3 }'); \
+	  if [ "$${SKILLS_AUTO_MERGE:-}" = false ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because SKILLS_AUTO_MERGE is false. Nothing merged."; exit 0; fi; \
+	  $(SDLC_CHECK_COUNTS); \
+	  if [ "$$total" -eq 0 ]; then echo "skills-update-ci: pull request $$number ($$head) has no checks yet. Nothing merged."; exit 0; fi; \
+	  if [ "$$failed" -gt 0 ]; then echo "skills-update-ci: $$failed check(s) of pull request $$number ($$head) failed. It waits for a human. Nothing merged."; exit 0; fi; \
+	  if [ "$$pending" -gt 0 ]; then echo "skills-update-ci: $$pending check(s) of pull request $$number ($$head) still run. Nothing merged."; exit 0; fi; \
+	  $(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message; \
+	  $(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$$def" -f 'inputs[job]=report'; \
+	  echo "skills-update-ci: merged pull request $$number ($$head) and started CI on $$def."; \
+	  exit 0; \
+	fi; \
+	before=$$($(SKILLS_PINNED_REF)); \
+	$(THIS_MAKE) --no-print-directory skills-bump; \
+	after=$$($(SKILLS_PINNED_REF)); \
+	if [ "$$before" = "$$after" ]; then exit 0; fi; \
+	branch="ralfskills-$$after"; \
+	git checkout -b "$$branch"; \
+	paths=""; for p in apm.yml apm.lock.yaml .claude; do if [ -e "$$p" ]; then paths="$$paths $$p"; fi; done; \
+	git add -A -- $$paths; \
+	git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Update RalfSkills to $$after" -m "The pin of rbe/ralfskills in apm.yml moved from $$before to $$after."; \
+	git push --force origin "$$branch"; \
+	$(GH) api -X POST "repos/$$repo/pulls" -f title="Update RalfSkills to $$after" -f head="$$branch" -f base="$$def" -f body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges when all checks pass, unless the repository variable SKILLS_AUTO_MERGE is false." --jq .html_url; \
+	$(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$$branch" -f 'inputs[job]=report'; \
+	echo "skills-update-ci: opened the pull request for $$after and started CI on $$branch."
 
 version: ## Print MAJOR.MINOR.PATCH-run. PRINT=tag prints the vX.Y.Z tag
 	@set -eu; \
@@ -537,6 +592,9 @@ cleanup-github-releases: ## Match CI: on the default branch, keep this release a
 	elif [ -n "$(DRY_RUN)" ]; then status=dry-run; reason="Would delete $$deleted release(s). Kept $$tag and $$((kept - 1)) former. v* tags were not deleted. Nothing deleted."; \
 	else status=deleted; reason="Kept $$tag and $$((kept - 1)) former. v* tags were not deleted."; fi
 
+# Two runs can list the same artifact. If the other run deletes it first,
+# the DELETE gets HTTP 404, and the artifact counts as gone. Any other
+# error stops the target.
 cleanup-actions-artifacts: ## Match CI: delete the artifacts of every finished run except this run
 	@set -eu; \
 	mkdir -p build/logs build/summaries; \
@@ -561,7 +619,9 @@ cleanup-actions-artifacts: ## Match CI: delete the artifacts of every finished r
 	  printf '%s\n' "$$ids" | while IFS="$$tab" read -r id name size; do \
 	    if [ -z "$$id" ]; then continue; fi; \
 	    if [ -n "$(DRY_RUN)" ]; then echo "would delete artifact $$id $$name ($$size bytes)"; \
-	    else $(GH) api -X DELETE "repos/$$repo/actions/artifacts/$$id" >/dev/null; echo "deleted artifact $$id $$name ($$size bytes)"; fi; \
+	    elif answer=$$($(GH) api -X DELETE "repos/$$repo/actions/artifacts/$$id" 2>&1); then echo "deleted artifact $$id $$name ($$size bytes)"; \
+	    elif printf '%s\n' "$$answer" | grep -q 'HTTP 404'; then echo "artifact $$id $$name is already gone"; \
+	    else printf '%s\n' "$$answer" >&2; exit 1; fi; \
 	  done; \
 	  count=$$(printf '%s\n' "$$ids" | grep -c . || true); \
 	fi; \

@@ -51,9 +51,11 @@ BUILD_CMD += && $(MAKE) --no-print-directory image-ci
 # binds. It stays above 1024, so no root privileges are needed.
 PORT ?= 4173
 HOST_PORT ?= 8173
-# curl runs in this image for the smoke check of make build. It joins
-# the network of the smoke container, so no port of the host is used.
-CURL_IMAGE ?= docker.io/curlimages/curl:8.17.0
+# The smoke check of make build is the HTTP smoke check of container.mk.
+# SMOKE_PATH switches it on. It starts the image, reads the API path
+# until the body holds SMOKE_NEEDLE, and checks the page at /. curl runs
+# in CURL_IMAGE of container.mk in the network of the smoke container, so
+# no port of the host is used.
 SMOKE_PATH ?= /api/health
 SMOKE_NEEDLE ?= ok
 # The page at / of a single-page app holds this text, such as the root
@@ -61,9 +63,13 @@ SMOKE_NEEDLE ?= ok
 SMOKE_PAGE_NEEDLE ?= id="root"
 DATA_DIR ?= data
 DATA_ENV ?= APP_DATA
+# make run and make stop come from container.mk.
+RUN_IMAGE = 1
+RUN_PREPARE = mkdir -p "$(DATA_DIR)"
+RUN_ARGS = -e $(DATA_ENV)=/app/data -v "$(CURDIR)/$(DATA_DIR):/app/data:Z"
 IMAGE_BUILD_ARGS = --build-arg NODE_VERSION=$(NODE_VERSION)
 # The jobs after setup unpack the dependencies that setup packed. The CI
-# workflow keeps its Node blocks for this. A # inside a command is
+# workflow keeps its Deps blocks for this. A # inside a command is
 # written \#.
 NODE_DEPS = if [ ! -d node_modules ]; then tar -xf build/deps/node_modules.tar; fi
 SETUP_CMD += && mkdir -p build/deps build/summaries \
@@ -73,18 +79,6 @@ BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) npm run build; \
 	$(THIS_MAKE) --no-print-directory image-ci
-SMOKE_CMD = name=$(NAME)-smoke; \
-	podman rm -f "$$name" >/dev/null 2>&1 || true; \
-	podman run -d --name "$$name" -e PORT=$(PORT) "$(CI_IMAGE)" >/dev/null; \
-	ok=0; \
-	i=0; \
-	while [ "$$i" -lt 30 ]; do \
-	  if podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
-	  i=$$((i + 1)); sleep 1; \
-	done; \
-	if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)/" 2>/dev/null | grep -qF '$(SMOKE_PAGE_NEEDLE)'; then ok=0; printf '%s\n' 'smoke: the page / lacks SMOKE_PAGE_NEEDLE' >&2; fi; \
-	podman rm -f "$$name" >/dev/null 2>&1 || true; \
-	test "$$ok" = 1
 # End of Node.
 
 # JAR: keep for a project on r-jvm that builds the image from the tested
@@ -125,17 +119,7 @@ RELEASE_TITLE ?= $(NAME)
 # file is the default goal, and sdlc.mk sets help.
 
 # Node: keep with the Node block of Part 1.
-.PHONY: run stop clean
-
-run: image ## Run detached on https://127.0.0.1:HOST_PORT
-	@test "$(HOST_PORT)" -gt 1024 || { echo "HOST_PORT $(HOST_PORT) must be above 1024." >&2; exit 1; }
-	@mkdir -p "$(DATA_DIR)"
-	@podman rm -f $(NAME) >/dev/null 2>&1 || true
-	podman run -d --name $(NAME) -p 127.0.0.1:$(HOST_PORT):$(PORT) -e PORT=$(PORT) \
-		-e $(DATA_ENV)=/app/data -v "$(CURDIR)/$(DATA_DIR):/app/data:Z" "$(IMAGE)"
-
-stop: ## Stop the detached container
-	@podman rm -f $(NAME) >/dev/null 2>&1 || true
+.PHONY: clean
 
 clean: ## Remove build/, dist/, and node_modules/
 	rm -rf build dist node_modules
