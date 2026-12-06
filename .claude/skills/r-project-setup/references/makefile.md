@@ -76,7 +76,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `DEFAULT_BRANCH` | The default branch. Make finds it: the origin default branch, else `main`, else `master` |
 | `PYTHON_IMAGE` | The image of `$(PYTHON)`. Default `docker.io/library/python:3.13-slim` |
 | `APM_IMAGE` | The image that runs APM. It has git and Python. Default `docker.io/library/python:3.13` |
-| `APM_VERSION` | The APM version of `skills-install` and `skills-update`. Default `0.36.1` |
+| `APM_VERSION` | The APM version of `skills-install` and `skills-update`. Default `0.39.4`. Every project uses this one version, so `lockfile_version` and `apm_version` in `apm.lock.yaml` do not change between installs |
 | `DIFF_COVER_IMAGE` | The image that runs diff-cover. It has git and Python. Default `docker.io/library/python:3.13` |
 | `PODMAN_NET_ARGS` | Extra `podman` arguments of a container that reads the network (APM, the GitHub CLI, and the `pip` runs of diff-cover and coverage), such as a CA mount behind a proxy |
 | `PYTHON_RUN_ARGS` | Extra `podman run` arguments of `$(PYTHON)`, such as `-e` variables, another `-v`, or another `PYTHONPATH`. They come after the defaults and before the image. Host mode ignores them. A project sets this and keeps `$(PYTHON)`, and does not copy the `podman run` line |
