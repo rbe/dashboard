@@ -4,8 +4,8 @@ dependencies:
 - repo_url: rbe/ralfskills
   name: ralfskills
   host: github.com
-  resolved_commit: 32e4041f3c6875e43bf5e64824417500d83cd73e
-  resolved_ref: v0.19.0
+  resolved_commit: 4201b3dc82e3227760375a80002d2f29a45b73eb
+  resolved_ref: v0.21.0
   version: 0.0.0
   package_type: skill_bundle
   deployed_files:
@@ -146,6 +146,7 @@ dependencies:
   - .claude/skills/r-release/SKILL.md
   - .claude/skills/r-review
   - .claude/skills/r-review/SKILL.md
+  - .claude/skills/r-review/references/merge-order.md
   - .claude/skills/r-security
   - .claude/skills/r-security/SKILL.md
   - .claude/skills/r-shell
@@ -178,7 +179,7 @@ dependencies:
     .claude/skills/r-board-merge/SKILL.md: sha256:7afb177928f120b27d3d3666fcbbd5247ea015110b5d1a9daa4af8af1f3cef8e
     .claude/skills/r-board-merge/references/recheck.md: sha256:46e2e18dc81e54caef39af0d1f2f95eed7d3f65bf1a5de2f5322b67f061615a3
     .claude/skills/r-component-upgrade/SKILL.md: sha256:81ed7a6f123d471a12a38f6a4ee1524e9983f7022dba61376ea769774602b8b4
-    .claude/skills/r-develop/SKILL.md: sha256:83528dae45b9fd11ed7b54d07cc32390e74525815597c027b6b348d032751986
+    .claude/skills/r-develop/SKILL.md: sha256:6801d76404825d74c0289f2ce118ab1506a98b7ea91b7cdad4bf878d0c876925
     .claude/skills/r-github-pipeline/SKILL.md: sha256:cdf11d0d9239dec31c164e77c2975bd3fbb5c7dd8fd001193137e33bd8f94f47
     .claude/skills/r-github-pipeline/container.mk: sha256:c6fa618956280fc4b60eb0a0ccf15227be8c6baf0d9b64112977afd7dd787326
     .claude/skills/r-github-pipeline/references/contract.md: sha256:398c8fab51301a04ef946c1be5e525897dce9cc4fbf84656d90ba9291f25dbb2
@@ -230,18 +231,18 @@ dependencies:
     .claude/skills/r-project-report/scripts/requirements.py: sha256:405de838435a6fc74d7f73fb3d8d2e3ecfee6c7d8776d50ec0afc415f4564998
     .claude/skills/r-project-report/scripts/select_tests.py: sha256:9dbfe387d1bae49270ac127c219c31ad1db34ef1a3e42b37cae37f3a08ba5fc7
     .claude/skills/r-project-report/scripts/shell_cover_map.py: sha256:a140d9db3cbed04634f9d9e01b0440afb8ba4bdef6991626f0945a271e1f4551
-    .claude/skills/r-project-report/scripts/test_project_report.py: sha256:91f995fbfeca1afd3749f26b183c1f5f2b1969ffe96889ff0bfc4e7b102bf1b8
-    .claude/skills/r-project-setup/SKILL.md: sha256:a89a190d5f784c2e32d6d30487334cbfe5bf6f1c1ffab0ec16a97cf676419c49
+    .claude/skills/r-project-report/scripts/test_project_report.py: sha256:418f4525dc0ba76831b7c4cf77d46d18ac450e5861163d80d6d4ca614feb557d
+    .claude/skills/r-project-setup/SKILL.md: sha256:6b777d97990db1c057e8bd12ab72b3680aebebc2ee39236b020705f62e2024b8
     .claude/skills/r-project-setup/check-docs.mk: sha256:9bca382791e2f7fba1aaba38e68008434546879b9aa7a46efbd43b85b7c097d7
-    .claude/skills/r-project-setup/contract.mk: sha256:ab30e15f1b94f0908706780143e23c79341f4411578263045206b3da314ebb63
+    .claude/skills/r-project-setup/contract.mk: sha256:8af2ca67a08430788a2a709614967637b1bf6e1a658fde2658fd5676efa6cfd1
     .claude/skills/r-project-setup/deps-token.mk: sha256:42abc321b696bd2956923fb529fcf05e6a635072f7c8993a97a4773507e5cbee
     .claude/skills/r-project-setup/doctor.mk: sha256:1cbd2a3d02a44b32887bdb2fca8c282551c8b5f396f45d95f0e0373dce51bc6d
     .claude/skills/r-project-setup/help.mk: sha256:8f6092fcaa737298230961f90666a675a953a279398b3cf0d571338fe3164549
     .claude/skills/r-project-setup/old-board.mk: sha256:6165217c7a6533b120d2a37281615127ea766dc1ebc46b704285af0e3ca68faf
-    .claude/skills/r-project-setup/podman-python.mk: sha256:42ca73c6e4c49ee128f5b104f91778e4ff9b2fea969672377bfca16aeec657f5
+    .claude/skills/r-project-setup/podman-python.mk: sha256:e5e0c0dfec63e5c669836d14cdadf18fe977ec50c5c5e097796ec20c6083f489
     .claude/skills/r-project-setup/project.mk: sha256:5aa37083dcec7f944f02e7687201fe1e05bd41df76a8d0e9805677b1de1fa6d2
     .claude/skills/r-project-setup/references/fail-list.md: sha256:c47ebc89e36a3dc95eaf1956bde5849487df78b80c4e9297a8c805ca25f398ee
-    .claude/skills/r-project-setup/references/makefile.md: sha256:3f3f9fbde5f1eff9c487dd1ba3d687a2bd61de143f6602fe8c95805089dd594a
+    .claude/skills/r-project-setup/references/makefile.md: sha256:ca2dce0df9a5572a384ce909de7f5331dbdd723cf06be01c5c3a48d67df57bce
     .claude/skills/r-project-setup/references/paths-and-shipment.md: sha256:723e21fd8d24eb614d36fcbcdf0fdf48f11bde9ef811b2668bdb2db579393be6
     .claude/skills/r-project-setup/references/setup-cases.md: sha256:645b61293c5e76e6fa987c5ad0e9aea4c6c55ca2ee3d5b85f42a92572d0d5ca0
     .claude/skills/r-project-setup/rules.md: sha256:cc31a035875af3842462f82f5fd3c33e3adfb46273faa5279d2a6945d87401f4
@@ -281,8 +282,9 @@ dependencies:
     .claude/skills/r-record/templates/glossary.md: sha256:8daea92867858acf02451ba5f6478c61f1ce96a6cd950c9c6f5d7ac925198a26
     .claude/skills/r-record/templates/history.md: sha256:049b2fa5185b1d9a780b3d11863c0e6bd1de1ce241abefb841ef3b49d5370d58
     .claude/skills/r-record/templates/proposal.md: sha256:c94443d26ffc52cc71b5c14aa63c67bb3bb521135cea658c64cdf72d0816907d
-    .claude/skills/r-release/SKILL.md: sha256:ccdff8079f8c40a1843aa70fb083e660aa1e6b5b181dbd5e19b96a6bb1419795
-    .claude/skills/r-review/SKILL.md: sha256:7c6c1260d4932c5822c35fc2302e66e6e94b72ec627b54f585f408146c3d97c9
+    .claude/skills/r-release/SKILL.md: sha256:3fa65777030c82127ade90af32758e500152f8df3426fba3b2cdaaff765a66f5
+    .claude/skills/r-review/SKILL.md: sha256:8d84c5cb388621e68b18555869751d6e6911f24aa51508ef24e393a03937b877
+    .claude/skills/r-review/references/merge-order.md: sha256:ad8240f2ab50e687c96f1cd3ecc1dea9bfcaf3cbd7b20ff03f67204dbb288c7c
     .claude/skills/r-security/SKILL.md: sha256:cb0fa5f03fc2fe4ff6930f161b5b45476e56a1e7ed72f813a6bd69b4addf8f5f
     .claude/skills/r-shell/SKILL.md: sha256:5a9bb243d923ea4335309a10b17c56ebbec48018c0b470e5be5798c9be724624
     .claude/skills/r-shell/references/coverage.md: sha256:accf19668242084bf60fd9c7390b8823d1cdc198a885d370059676577c2131c8
@@ -295,7 +297,7 @@ dependencies:
     .claude/skills/r-system-state-report/SKILL.md: sha256:9bd71fb07f03998035b321ab12d9e6db9cb854d3f19ed8cbd6f58d4c93d2722a
     .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:e864742800378b5e514b62c86fdc323368bdbe6fa15de045bbb243d6b392b62a
-  content_hash: sha256:3f14a2c33d63cef880a2f44047d28e907de73022f5bdd71c8a10c2d3271a7197
+  content_hash: sha256:00170db1789b1de76f294ebb1e5b803242f555674de1e9be1020e655aa9529df
   skill_subset:
   - r-api-design
   - r-board-merge
@@ -500,7 +502,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:83528dae45b9fd11ed7b54d07cc32390e74525815597c027b6b348d032751986
+  content_hash: sha256:6801d76404825d74c0289f2ce118ab1506a98b7ea91b7cdad4bf878d0c876925
 - kind: project-relative
   target: claude
   value: .claude/skills/r-github-pipeline
@@ -1049,7 +1051,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:91f995fbfeca1afd3749f26b183c1f5f2b1969ffe96889ff0bfc4e7b102bf1b8
+  content_hash: sha256:418f4525dc0ba76831b7c4cf77d46d18ac450e5861163d80d6d4ca614feb557d
 - kind: project-relative
   target: claude
   value: .claude/skills/r-project-setup
@@ -1067,7 +1069,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:a89a190d5f784c2e32d6d30487334cbfe5bf6f1c1ffab0ec16a97cf676419c49
+  content_hash: sha256:6b777d97990db1c057e8bd12ab72b3680aebebc2ee39236b020705f62e2024b8
 - kind: project-relative
   target: claude
   value: .claude/skills/r-project-setup/check-docs.mk
@@ -1085,7 +1087,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:ab30e15f1b94f0908706780143e23c79341f4411578263045206b3da314ebb63
+  content_hash: sha256:8af2ca67a08430788a2a709614967637b1bf6e1a658fde2658fd5676efa6cfd1
 - kind: project-relative
   target: claude
   value: .claude/skills/r-project-setup/deps-token.mk
@@ -1130,7 +1132,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:42ca73c6e4c49ee128f5b104f91778e4ff9b2fea969672377bfca16aeec657f5
+  content_hash: sha256:e5e0c0dfec63e5c669836d14cdadf18fe977ec50c5c5e097796ec20c6083f489
 - kind: project-relative
   target: claude
   value: .claude/skills/r-project-setup/project.mk
@@ -1157,7 +1159,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:3f3f9fbde5f1eff9c487dd1ba3d687a2bd61de143f6602fe8c95805089dd594a
+  content_hash: sha256:ca2dce0df9a5572a384ce909de7f5331dbdd723cf06be01c5c3a48d67df57bce
 - kind: project-relative
   target: claude
   value: .claude/skills/r-project-setup/references/paths-and-shipment.md
@@ -1535,7 +1537,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:ccdff8079f8c40a1843aa70fb083e660aa1e6b5b181dbd5e19b96a6bb1419795
+  content_hash: sha256:3fa65777030c82127ade90af32758e500152f8df3426fba3b2cdaaff765a66f5
 - kind: project-relative
   target: claude
   value: .claude/skills/r-review
@@ -1553,7 +1555,16 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:7c6c1260d4932c5822c35fc2302e66e6e94b72ec627b54f585f408146c3d97c9
+  content_hash: sha256:8d84c5cb388621e68b18555869751d6e6911f24aa51508ef24e393a03937b877
+- kind: project-relative
+  target: claude
+  value: .claude/skills/r-review/references/merge-order.md
+  runtime: null
+  scope: project
+  owners:
+  - rbe/ralfskills
+  active_owner: rbe/ralfskills
+  content_hash: sha256:ad8240f2ab50e687c96f1cd3ecc1dea9bfcaf3cbd7b20ff03f67204dbb288c7c
 - kind: project-relative
   target: claude
   value: .claude/skills/r-security
