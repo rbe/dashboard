@@ -67,7 +67,8 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `LINT_CMD` | The one linter. Empty fails `lint` |
 | `INTEGRATION_CMD` | The one integration entry. Empty fails `integration` |
 | `COVERAGE_CMD` | Writes `build/coverage/diff.md` and the coverage map that `test-changed` reads. Empty fails `coverage` |
-| `TEST_CHANGED_CMD` | Runs the tests that cover the diff. The selection is coverage, not a hand-kept list. Empty fails `test-changed` |
+| `TEST_CHANGED_RUNNER`, `TEST_CHANGED_ARG` | The test command that receives the tests that `changed_tests.py` of `r-project-report` selects from the coverage map, and the argument before each test, such as `--tests` for Gradle. The selection is coverage, not a hand-kept list. If both are empty and `TEST_CHANGED_CMD` is empty, `test-changed` fails |
+| `TEST_CHANGED_CMD` | Replaces that selection with a command of its own, which reads `build/coverage/changed.txt`. When it is set, `TEST_CHANGED_RUNNER` does nothing |
 | `PROJECT_REPORT_CMD` | Writes `build/project-report.md`. `report.mk` in `r-project-report` sets it when that skill is installed and the project did not set it. Empty fails `r-project-report` |
 | `RENDER_DOCS` | `1` when this repository renders docs. Otherwise there is no `docs` target |
 | `DOCS_CMD` | The renderer. Empty means `scripts/render_docs.py` of `r-project-setup`, run with `$(PYTHON)`. Options go in `DOCS_OPTIONS`, such as `--lang de` |
@@ -91,7 +92,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `COVERAGE_PYTHON` | Runs a Python script with the package coverage. A Python project uses it in `COVERAGE_CMD` |
 | `BOARD_FILES` | The files that the close of a task changes. The pre-push hook accepts a commit that differs from `build/gates.ok` only in these files. Default `docs/history/ docs/ROADMAP.md docs/proposals/` |
 
-The language skill names the tool of `FORMAT_CMD`, `LINT_CMD`, `COVERAGE_CMD`, and `TEST_CHANGED_CMD`. `r-project-report` ships the test selection for Python, Node, and the JVM.
+The language skill names the tool of `FORMAT_CMD`, `LINT_CMD`, `COVERAGE_CMD`, and `TEST_CHANGED_RUNNER`. `r-project-report` ships the test selection, and `test-changed.mk` passes it to that runner.
 
 ## Makefiles of this skill
 

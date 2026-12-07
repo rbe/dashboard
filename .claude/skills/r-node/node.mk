@@ -63,10 +63,12 @@ endif
 # selects the tests that import the changed files. NODE_DEPS is a shell
 # command that unpacks node_modules when the job has none. A project
 # that sets TEST_CHANGED_CMD, before or after this include, keeps its own.
+# A project that sets TEST_CHANGED_RUNNER before this include, such as
+# $(NODE) node --test, gets the selection of test-changed.mk instead.
 # test-changed.mk reads the variable when the recipe runs, so this default
 # works although the project includes sdlc.mk before this file.
 NODE_DEPS ?= true
-ifeq ($(strip $(value TEST_CHANGED_CMD)),)
+ifeq ($(strip $(value TEST_CHANGED_CMD) $(value TEST_CHANGED_RUNNER)),)
 TEST_CHANGED_CMD = set -eu; \
 	$(NODE_DEPS); \
 	changed=$$(grep -E '\.(ts|tsx|mjs|js)$$' build/coverage/changed.txt | while read -r f; do if [ -f "$$f" ]; then printf '%s ' "$$f"; fi; done); \

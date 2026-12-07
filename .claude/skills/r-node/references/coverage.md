@@ -10,7 +10,7 @@
 
 ## What `make test-changed` does
 
-`make test-changed` gives the test files that `changed_tests.py --print` names to the test runner.
+`make test-changed` gives the test files that `changed_tests.py --print` names to `TEST_CHANGED_RUNNER`, which `templates/Makefile.node` sets to `$(NODE) node --test`.
 
 ## Test runners
 
@@ -18,7 +18,7 @@
 - A runner that shares one process between test files: `make test-changed` selects more tests, never fewer.
 - Vitest: the workers of Vitest write no V8 coverage. Do these 3 things:
   1. Leave the map step out of `coverage`.
-  2. Leave `TEST_CHANGED_CMD` unset. `node.mk` then gives the default `vitest related --run` with the files of `build/coverage/changed.txt` that still exist, and prints a note when there is none. Vitest selects the tests from its module graph. The default works when the project includes `node.mk` after `sdlc.mk`.
+  2. Leave `TEST_CHANGED_CMD` and `TEST_CHANGED_RUNNER` unset. `node.mk` then gives the default `vitest related --run` with the files of `build/coverage/changed.txt` that still exist, and prints a note when there is none. Vitest selects the tests from its module graph. The default works when the project includes `node.mk` after `sdlc.mk`.
   3. Ask `r-record` where that choice goes, as a requirement row or an ADR.
 
 ## Vitest facts

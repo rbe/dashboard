@@ -19,26 +19,10 @@
 # A repository that renders docs keeps the Docs blocks: the docs job runs
 # `make docs` beside build and test and uploads build/docs. Without them
 # there is no docs job.
-# skills-update keeps the pin of rbe/ralfskills in apm.yml on the newest
-# tag. Every night, and on workflow_dispatch with the job skills-update,
-# it runs make skills-update-ci. That target merges the open pull request
-# of the branch ralfskills-vX.Y.Z when all its checks passed, or opens a
-# new one when a newer tag exists. A merge or a push made with the
-# token of the workflow starts no push run, so the target starts ci.yml
-# with a workflow_dispatch of the job report. The repository variable
-# SKILLS_AUTO_MERGE set to false stops the merge, and a human merges.
-# The target also runs make workflow-sync, which merges a change of this
-# template into the workflow files of the project. The optional repository
-# secret SKILLS_TOKEN is a fine-grained token with Contents, Pull
-# requests, Actions, and Workflows read and write on the repository. A
-# private repository needs each of them. A fine-grained token has no
-# Checks permission, so the job reads the check runs with its own token
-# (CHECKS_TOKEN). With SKILLS_TOKEN, the pull request carries the workflow files, and a push or a merge
-# starts a normal run. Without it, the pull request says
-# `workflow-sync: pending` and waits for a human.
-# The setting "Allow GitHub Actions to create and approve pull requests"
-# of the repository must be on. The jobs setup, build, test, docs,
-# publish-*, and report do not run on the schedule or for that job.
+# skills-update runs make skills-update-ci every night and on
+# workflow_dispatch with the job skills-update. It keeps the pin of
+# rbe/ralfskills in apm.yml on the newest tag. references/workflow.md of
+# r-github-pipeline states its rules, SKILLS_TOKEN, and CHECKS_TOKEN.
 # publish-container runs when workflow_dispatch selects it: a human
 # starts it, so a large image stays inside the GitHub quotas. It runs on
 # a push to the default branch only when the repository variable

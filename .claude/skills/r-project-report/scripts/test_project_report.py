@@ -1850,7 +1850,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn("-e GH_TOKEN -e GITHUB_TOKEN", gh)
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", sdlc)
-        self.assertEqual(sdlc.count("$(GH) api"), 19)
+        self.assertEqual(sdlc.count("$(GH) api"), 18)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
             "cleanup-container-versions",
@@ -1901,7 +1901,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             "LINT_CMD",
             "INTEGRATION_CMD",
             "COVERAGE_CMD",
-            "TEST_CHANGED_CMD",
+            "TEST_CHANGED_RUNNER",
             "DOCS_CMD",
         )
         for owner, name in (("r-node", "Makefile.node"), ("r-jvm", "Makefile.gradle")):
@@ -2597,6 +2597,18 @@ def expand_make_recipe(target, variables):
     return re.sub(r"\$\$|\$\((\w+)\)", replace, shell)
 
 
+def tools_variables(*names):
+    """The values of plain `NAME = value` lines of tools.mk, as sh sees them."""
+    text = (ROOT / "skills" / "r-project-setup" / "tools.mk").read_text(
+        encoding="utf-8"
+    )
+    values = {}
+    for name in names:
+        value = re.search(rf"(?m)^{name} = (.*)$", text).group(1)
+        values[name] = value.replace("$$", "$")
+    return values
+
+
 FAKE_GIT = """\
 case "$*" in
     "tag -l v[0-9]*") cat tags.txt ;;
@@ -2634,7 +2646,13 @@ class CheckTagRecipeTest(unittest.TestCase):
             if tip:
                 (root / "tip.txt").write_text(tip + "\n")
             (root / "tagcommit.txt").write_text(tag_commit + "\n")
-            shell = expand_make_recipe("check-tag", {"DEFAULT_BRANCH": "main"})
+            shell = expand_make_recipe(
+                "check-tag",
+                {
+                    "DEFAULT_BRANCH": "main",
+                    **tools_variables("SEMVER_RE", "SEMVER_MAX"),
+                },
+            )
             environment = {"PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
             if pushed is not None:
                 environment["PUSHED"] = pushed
@@ -3487,7 +3505,7 @@ class LanguageIncludeFileTest(unittest.TestCase):
             ("FORMAT_FIX_CMD", "$(SHFMT) -w"),
             ("LINT_CMD", "$(SHELLCHECK)"),
             ("COVERAGE_CMD", "$(KCOV)"),
-            ("TEST_CHANGED_CMD", "$(BATS) $$chosen"),
+            ("TEST_CHANGED_RUNNER", "$(BATS)"),
         ):
             match = re.search(rf"(?ms)^{variable} = (.*?)(?=^\S)", text)
             self.assertIsNotNone(match, variable)
@@ -3495,7 +3513,6 @@ class LanguageIncludeFileTest(unittest.TestCase):
             self.assertIn(tool, match.group(1), variable)
         self.assertRegex(text, r"(?m)^INTEGRATION_CMD = true$")
         self.assertIn("scripts/shell_cover_map.py", text)
-        self.assertIn("scripts/changed_tests.py --print", text)
 
     def test_the_shell_tools_are_pinned_and_kcov_runs_the_bats_of_the_bats_image(
         self,

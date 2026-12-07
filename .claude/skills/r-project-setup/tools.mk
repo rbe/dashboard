@@ -42,6 +42,16 @@ DIFF_COVER_IMAGE ?= docker.io/library/python:3.13
 
 DIFF_COVER = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e REPORT $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(DIFF_COVER_IMAGE) sh -c 'set -eu; git config --global --add safe.directory /work; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "diff-cover==$(DIFF_COVER_VERSION)"; PYTHONPATH=/tmp/py python3 -m diff_cover.diff_cover_tool "$$REPORT" --diff-file build/change.diff --format markdown:build/coverage/diff.md --fail-under=0'
 
+# Version tags. SEMVER_RE matches vMAJOR.MINOR.PATCH (grep -E). SEMVER_MAX
+# is a pipe stage: it reads MAJOR.MINOR.PATCH lines, without the v, and
+# prints the highest.
+SEMVER_RE = ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$
+SEMVER_MAX = sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1
+
+# The git identity of a commit or a tag that a CI job writes.
+BOT_NAME = github-actions[bot]
+BOT_EMAIL = 41898282+github-actions[bot]@users.noreply.github.com
+
 # DIFF_BASE prints the commit that a change is measured against: the
 # merge base with the default branch, else HEAD, else the empty tree.
 DIFF_BASE = git merge-base HEAD origin/$(DEFAULT_BRANCH) 2>/dev/null || git merge-base HEAD $(DEFAULT_BRANCH) 2>/dev/null || git rev-parse -q --verify HEAD 2>/dev/null || git hash-object -t tree /dev/null
