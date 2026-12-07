@@ -49,7 +49,8 @@
 #                    Default 2 (published + one former).
 #   SDLC_JOBS        report rows, in pipeline order
 #   SDLC_CI          targets `ci` runs. Default includes editorconfig,
-#                    format, lint, test, integration, coverage, and docs.
+#                    format, lint, test, integration, and coverage, and
+#                    docs when RENDER_DOCS is 1.
 #   HELP_LEAD        first line of `make help`
 #   GH_VERSION       the GitHub CLI release in the image
 #   GH_BASE_IMAGE    the base of that image
@@ -70,6 +71,8 @@
 #   CI_BEFORE        ci-scope compares HEAD with this commit. The workflow
 #                    sets it to github.event.before. Empty or all zeros:
 #                    the merge base with origin/DEFAULT_BRANCH.
+#   WORKFLOW_BASE    workflow-sync reads the old template at this commit.
+#                    Default: HEAD.
 #   CI_BOARD_FILES   the board files that ci-scope counts. A path that
 #                    ends in / is a directory. The default is the files
 #                    that the close of a task changes: BOARD_FILES of tools.mk.
@@ -92,7 +95,13 @@ export MAKE
 KEEP_VERSIONS ?= 2
 PACKAGE ?= $(or $(GITHUB_REPOSITORY),$(if $(OWNER),$(OWNER)/$(NAME)))
 SDLC_JOBS ?= setup build test docs publish-container
-SDLC_CI ?= setup build editorconfig format lint test integration coverage docs report
+# docs is a default target only when the project renders docs. The ?= value
+# is expanded when it is read, after the project set RENDER_DOCS.
+SDLC_CI ?= setup build editorconfig format lint test integration coverage $(if $(filter 1,$(RENDER_DOCS)),docs )report
+
+# workflow-sync reads the old template at this commit. skills-update-ci
+# leaves it at HEAD, which still holds the templates of the old pin.
+WORKFLOW_BASE ?= HEAD
 
 # The GitHub CLI runs in a local image. `make gh-image` builds it once:
 # the base image plus the release binary of GH_VERSION. A cleanup
@@ -124,7 +133,7 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
 	publish-container publish-github image run stop clean gh-image \
-	ci-status ci-scope pull-request pull-request-merge skills-update-ci \
+	ci-status ci-scope pull-request pull-request-merge skills-update-ci workflow-sync \
 	cleanup-container-versions cleanup-github-releases cleanup-actions-artifacts
 
 # $(call SDLC_LOG,job,goal)
@@ -309,9 +318,18 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 # because a merge made with the token of the workflow starts no push run.
 # If its checks failed or still run, the pull request waits for a human.
 # With no such pull request, the target runs skills-bump. A new tag gets
-# the branch ralfskills-vX.Y.Z, a commit of apm.yml, apm.lock.yaml, and
-# .claude, a pull request, and a dispatch of ci.yml on that branch,
-# because a push made with the token of the workflow starts no push run.
+# the branch ralfskills-vX.Y.Z, then workflow-sync, a commit of apm.yml,
+# apm.lock.yaml, and .claude, a pull request, and a dispatch of ci.yml on
+# that branch, because a push made with the token of the workflow starts
+# no push run.
+# GitHub refuses a push that changes .github/workflows with the token of
+# the workflow. The repository secret SKILLS_TOKEN reaches the target as
+# the checkout token and GH_TOKEN, and the workflow sets SKILLS_TOKEN_SET
+# to true. Then the commit holds the workflow files that workflow-sync
+# changed, and a push or a merge starts a normal run, so no dispatch.
+# Without SKILLS_TOKEN_SET, the target restores .github/workflows and
+# writes `workflow-sync: pending` in the pull request body. A pull request
+# with that line is never merged here.
 # help-group: Delivery
 skills-update-ci: ## Match CI: merge the open RalfSkills update pull request when its checks passed, else open one for a new tag
 	@set -eu; \
@@ -321,17 +339,20 @@ skills-update-ci: ## Match CI: merge the open RalfSkills update pull request whe
 	def="$${SDLC_DEFAULT_BRANCH:-$(DEFAULT_BRANCH)}"; \
 	current=$$(git rev-parse --abbrev-ref HEAD); \
 	if [ "$$current" != "$$def" ]; then echo "skills-update-ci: the branch is '$$current'. The target runs on the default branch $$def only. Nothing changed."; exit 0; fi; \
-	row=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref] | @tsv'); \
+	row=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref, ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
 	if [ -n "$$row" ]; then \
 	  number=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$1 }'); \
 	  sha=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$2 }'); \
 	  head=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$3 }'); \
+	  pending_workflow=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$4 }'); \
 	  if [ "$${SKILLS_AUTO_MERGE:-}" = false ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because SKILLS_AUTO_MERGE is false. Nothing merged."; exit 0; fi; \
+	  if [ "$$pending_workflow" = true ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because its workflow files need make workflow-sync. Nothing merged."; exit 0; fi; \
 	  $(SDLC_CHECK_COUNTS); \
 	  if [ "$$total" -eq 0 ]; then echo "skills-update-ci: pull request $$number ($$head) has no checks yet. Nothing merged."; exit 0; fi; \
 	  if [ "$$failed" -gt 0 ]; then echo "skills-update-ci: $$failed check(s) of pull request $$number ($$head) failed. It waits for a human. Nothing merged."; exit 0; fi; \
 	  if [ "$$pending" -gt 0 ]; then echo "skills-update-ci: $$pending check(s) of pull request $$number ($$head) still run. Nothing merged."; exit 0; fi; \
 	  $(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message; \
+	  if [ "$${SKILLS_TOKEN_SET:-}" = true ]; then echo "skills-update-ci: merged pull request $$number ($$head). The merge with SKILLS_TOKEN starts CI on $$def."; exit 0; fi; \
 	  $(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$$def" -f 'inputs[job]=report'; \
 	  echo "skills-update-ci: merged pull request $$number ($$head) and started CI on $$def."; \
 	  exit 0; \
@@ -342,13 +363,56 @@ skills-update-ci: ## Match CI: merge the open RalfSkills update pull request whe
 	if [ "$$before" = "$$after" ]; then exit 0; fi; \
 	branch="ralfskills-$$after"; \
 	git checkout -b "$$branch"; \
+	base=$$(git rev-parse HEAD); \
+	sync=0; $(THIS_MAKE) --no-print-directory workflow-sync || sync=$$?; \
+	changed=$$(git status --porcelain -- .github/workflows); \
+	body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges when all checks pass, unless the repository variable SKILLS_AUTO_MERGE is false."; \
 	paths=""; for p in apm.yml apm.lock.yaml .claude; do if [ -e "$$p" ]; then paths="$$paths $$p"; fi; done; \
+	if [ "$${SKILLS_TOKEN_SET:-}" = true ] && [ "$$sync" -eq 0 ]; then \
+	  if [ -d .github/workflows ]; then paths="$$paths .github/workflows"; fi; \
+	elif [ -n "$$changed" ] || [ "$$sync" -ne 0 ]; then \
+	  git checkout -- .github/workflows; \
+	  if [ "$$sync" -ne 0 ]; then \
+	    note=$$(printf 'workflow-sync: pending\n\nThe template of the workflow changed and conflicts with the workflow files of this repository. A human merges it by hand: run make workflow-sync WORKFLOW_BASE=%s on this branch, resolve the conflicts, and push.' "$$base"); \
+	  else \
+	    note=$$(printf 'workflow-sync: pending\n\nThe template of the workflow changed. A human runs make workflow-sync WORKFLOW_BASE=%s on this branch and pushes it, because the repository secret SKILLS_TOKEN is not set.' "$$base"); \
+	  fi; \
+	  body=$$(printf '%s\n\n%s' "$$body" "$$note"); \
+	fi; \
 	git add -A -- $$paths; \
 	git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Update RalfSkills to $$after" -m "The pin of rbe/ralfskills in apm.yml moved from $$before to $$after."; \
 	git push --force origin "$$branch"; \
-	$(GH) api -X POST "repos/$$repo/pulls" -f title="Update RalfSkills to $$after" -f head="$$branch" -f base="$$def" -f body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges when all checks pass, unless the repository variable SKILLS_AUTO_MERGE is false." --jq .html_url; \
+	$(GH) api -X POST "repos/$$repo/pulls" -f title="Update RalfSkills to $$after" -f head="$$branch" -f base="$$def" -f body="$$body" --jq .html_url; \
+	if [ "$${SKILLS_TOKEN_SET:-}" = true ]; then echo "skills-update-ci: opened the pull request for $$after. The push with SKILLS_TOKEN starts CI on $$branch."; exit 0; fi; \
 	$(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$$branch" -f 'inputs[job]=report'; \
 	echo "skills-update-ci: opened the pull request for $$after and started CI on $$branch."
+
+# workflow-sync carries a change of a workflow template into the workflow
+# file of the project. A project file is the template with optional
+# blocks deleted and a few project lines, so it is merged, not copied.
+# The old template is the file at WORKFLOW_BASE. The new template is the
+# file in the work tree. git merge-file merges with the old template as the
+# common base. A conflict leaves the project file unchanged and the target
+# exits 1.
+# help-group: Delivery
+workflow-sync: ## Merge a change of the workflow templates into .github/workflows. WORKFLOW_BASE=<commit> names the old templates
+	@set -eu; \
+	mkdir -p build; failed=0; \
+	for name in ci.yml publish-client.yml; do \
+	  file=".github/workflows/$$name"; \
+	  tpl="$(SDLC_MK_DIR)templates/$$name"; \
+	  if [ ! -f "$$file" ]; then continue; fi; \
+	  old="build/workflow-sync-old-$$name"; \
+	  merged="build/workflow-sync-$$name"; \
+	  if ! git show "$(WORKFLOW_BASE):$$tpl" > "$$old" 2>/dev/null; then echo "workflow-sync: $$file is unchanged. The old template is not in $(WORKFLOW_BASE)."; continue; fi; \
+	  if cmp -s "$$old" "$$tpl"; then echo "workflow-sync: $$file is unchanged. The template did not change."; continue; fi; \
+	  if git merge-file -p -L "$$file" -L "template at $(WORKFLOW_BASE)" -L "template" "$$file" "$$old" "$$tpl" > "$$merged"; then \
+	    cp "$$merged" "$$file"; echo "workflow-sync: $$file follows the template change."; \
+	  else \
+	    echo "workflow-sync: $$file conflicts with the template change. Merge it by hand." >&2; failed=1; \
+	  fi; \
+	done; \
+	exit "$$failed"
 
 version: ## Print MAJOR.MINOR.PATCH-run. PRINT=tag prints the vX.Y.Z tag
 	@set -eu; \
