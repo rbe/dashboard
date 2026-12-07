@@ -26,8 +26,6 @@ SMOKE_NEEDLE ?= not for git
 # The page at / holds this text, the root element of the app shell.
 SMOKE_PAGE_NEEDLE ?= id="root"
 
-IMAGE_NAME ?= ghcr.io/$(OWNER)/$(NAME)
-IMAGE ?= $(IMAGE_NAME)
 PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
 NODE_VERSION ?= 24
