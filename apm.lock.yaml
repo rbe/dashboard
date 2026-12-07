@@ -6,9 +6,9 @@ dependencies:
 - repo_url: rbe/ralfskills
   name: ralfskills
   host: github.com
-  resolved_commit: 6c53e5517334b91c2cedd488599b256fcbee56d1
-  resolved_ref: v0.26.0
-  version: 0.26.0
+  resolved_commit: 40b8a23884ac7ae2e0996eb30123fdc08184aa09
+  resolved_ref: v0.26.1
+  version: 0.26.1
   package_type: skill_bundle
   deployed_files:
   - .claude/hooks/ralfskills/hooks/scripts/block-bare-git-add.sh
@@ -188,7 +188,7 @@ dependencies:
     .claude/skills/r-github-pipeline/references/makefile.md: sha256:602c6e7609a37b3dc25e0e4f094f1637bc60173059c546ecdda9a5519cbbe8ad
     .claude/skills/r-github-pipeline/references/setup-files.md: sha256:59936a5f886954019d231e6c06084ebcbc2cfd37e98fc64c19104a65e0e986f6
     .claude/skills/r-github-pipeline/references/workflow.md: sha256:c3694b29d688116b3e5102f21cf9bcb4a28e8e90233778db1fc5e0982a519e57
-    .claude/skills/r-github-pipeline/sdlc.mk: sha256:caac0de685eeff8a653de79dd653f053f8686c87b10b7ab8098ecd951e9e6de2
+    .claude/skills/r-github-pipeline/sdlc.mk: sha256:058cce7b02ce34d96219029c9a2e7ff85478eaeb9ef93d36506a7e708503c01d
     .claude/skills/r-github-pipeline/templates/Containerfile.golang: sha256:5fc4a4dff9d283092c9c4537372b5b97261adaf8ba91a0dd9488d337940277a6
     .claude/skills/r-github-pipeline/templates/Containerfile.gradle: sha256:124128b9c3d49c18236f3e654bffbb243e4f15a30795222f2efd61891008e709
     .claude/skills/r-github-pipeline/templates/Containerfile.node: sha256:b32321c56716da764d3fc5ca0091e0af4fc251316b1dafde2e404c851ed651e8
@@ -299,7 +299,7 @@ dependencies:
     .claude/skills/r-system-state-report/SKILL.md: sha256:9bd71fb07f03998035b321ab12d9e6db9cb854d3f19ed8cbd6f58d4c93d2722a
     .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:e864742800378b5e514b62c86fdc323368bdbe6fa15de045bbb243d6b392b62a
-  content_hash: sha256:de0156cfb62ac31ac2cc80da9e3daca0a4de7edadbacd6fb8548b2a762a1d33e
+  content_hash: sha256:2fb45241264b29fd2c74def67859f81a21d0a171ea598381f209f511545e2b9a
   skill_subset:
   - r-api-design
   - r-board-merge
@@ -576,7 +576,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:caac0de685eeff8a653de79dd653f053f8686c87b10b7ab8098ecd951e9e6de2
+  content_hash: sha256:058cce7b02ce34d96219029c9a2e7ff85478eaeb9ef93d36506a7e708503c01d
 - kind: project-relative
   target: claude
   value: .claude/skills/r-github-pipeline/templates/Containerfile.golang
