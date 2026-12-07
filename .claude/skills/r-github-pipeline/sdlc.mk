@@ -195,9 +195,11 @@ endef
 # $sha in $repo, those not completed, and those completed with a result
 # other than success, skipped, or neutral. Only the newest run of each
 # check name counts, so a new run replaces a failed run of the same job.
-# Needs $repo, $sha, and tab.
+# CHECKS_TOKEN, when set, reads the check runs in place of GH_TOKEN: a
+# fine-grained token has no Checks permission, so the workflow passes its
+# own token with checks: read. Needs $repo, $sha, and tab.
 define SDLC_CHECK_COUNTS
-raw=$$($(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, (.started_at // ""), .status, (.conclusion // "")] | @tsv'); \
+raw=$$(GH_TOKEN="$${CHECKS_TOKEN:-$${GH_TOKEN:-}}" $(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, (.started_at // ""), .status, (.conclusion // "")] | @tsv'); \
 counts=$$(printf '%s\n' "$$raw" | sort -t "$$tab" -k1,1 -k2,2r | awk -F "$$tab" 'NF && !seen[$$1]++ { t++; if ($$3 != "completed") p++; else if ($$4 != "success" && $$4 != "skipped" && $$4 != "neutral") f++ } END { print t + 0, p + 0, f + 0 }'); \
 set -- $$counts; total=$$1; pending=$$2; failed=$$3
 endef
