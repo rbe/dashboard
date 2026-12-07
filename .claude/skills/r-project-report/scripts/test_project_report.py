@@ -3104,6 +3104,7 @@ HELP_GROUP_OF = {
     "skills-update": "Tools",
     "skills-bump": "Tools",
     "skills-update-ci": "Delivery",
+    "workflow-sync": "Delivery",
     "run": "Delivery",
     "stop": "Delivery",
     "apm": "Tools",

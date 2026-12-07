@@ -8,7 +8,7 @@ Allowed, when the project differs in fact:
 
 - `publish-github` for a JAR release or a binary release.
 - No `docs` job when there is nothing to render. The Docs blocks of the template are optional.
-- The job `skills-update`, its `schedule` trigger, and its step `run: make skills-update-ci` are part of the template, so they are no divergence. The job holds the permissions `contents: write`, `pull-requests: write`, `actions: write`, and `checks: read`, and no other job holds them.
+- The job `skills-update`, its `schedule` trigger, and its step `run: make skills-update-ci` are part of the template, so they are no divergence. The job holds the permissions `contents: write`, `pull-requests: write`, `actions: write`, and `checks: read`, and no other job holds them. The checkout token, `GH_TOKEN`, and `SKILLS_TOKEN_SET` of that job read the optional secret `SKILLS_TOKEN`, which is no divergence. With the secret, the update pull request carries the workflow files. Without it, the pull request says `workflow-sync: pending` and waits for a human.
 - No `publish-container` for a library.
 - In a Gradle project, `publish-container` may build the image from the tested JAR, and the workflow then passes no image tar.
 - Extra laptop targets, such as `dev` and `verify`, that no job calls.
