@@ -6,9 +6,9 @@ dependencies:
 - repo_url: rbe/ralfskills
   name: ralfskills
   host: github.com
-  resolved_commit: d94b86aebfd56807405773da5cd23882ab01fdd1
-  resolved_ref: v0.26.3
-  version: 0.26.3
+  resolved_commit: f08c78c92d76362691d96c445cb960f037e49838
+  resolved_ref: v0.26.4
+  version: 0.26.4
   package_type: skill_bundle
   deployed_files:
   - .claude/hooks/ralfskills/hooks/scripts/block-bare-git-add.sh
@@ -182,7 +182,7 @@ dependencies:
     .claude/skills/r-board-merge/references/recheck.md: sha256:46e2e18dc81e54caef39af0d1f2f95eed7d3f65bf1a5de2f5322b67f061615a3
     .claude/skills/r-component-upgrade/SKILL.md: sha256:81ed7a6f123d471a12a38f6a4ee1524e9983f7022dba61376ea769774602b8b4
     .claude/skills/r-develop/SKILL.md: sha256:6801d76404825d74c0289f2ce118ab1506a98b7ea91b7cdad4bf878d0c876925
-    .claude/skills/r-github-pipeline/SKILL.md: sha256:dcb3e9ed43781687d073da2594a6c2a7248b21119377fd3e527a5746c5eb686a
+    .claude/skills/r-github-pipeline/SKILL.md: sha256:4672ce50167edc524f4243135424b93a3e06dc8507c6799348f398af31a362a8
     .claude/skills/r-github-pipeline/container.mk: sha256:5bc74cdcb36a9e4901e74cee6c572449fa88f728cef783fa4ca3afcf79683b8b
     .claude/skills/r-github-pipeline/references/contract.md: sha256:ce10d0fdd84120699337f326464710b08cb85e4c7feab1c39dec2168f3b740f2
     .claude/skills/r-github-pipeline/references/makefile.md: sha256:602c6e7609a37b3dc25e0e4f094f1637bc60173059c546ecdda9a5519cbbe8ad
@@ -299,7 +299,7 @@ dependencies:
     .claude/skills/r-system-state-report/SKILL.md: sha256:9bd71fb07f03998035b321ab12d9e6db9cb854d3f19ed8cbd6f58d4c93d2722a
     .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:e864742800378b5e514b62c86fdc323368bdbe6fa15de045bbb243d6b392b62a
-  content_hash: sha256:497f1521619d02dbf24457cfd60e83a24d7f560d122a1d00fb44f36920c1c301
+  content_hash: sha256:a50eaaecf6793b1afaaa2b1296f5e41e6a723a0017f061faad0d7b5636e68875
   skill_subset:
   - r-api-design
   - r-board-merge
@@ -522,7 +522,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:dcb3e9ed43781687d073da2594a6c2a7248b21119377fd3e527a5746c5eb686a
+  content_hash: sha256:4672ce50167edc524f4243135424b93a3e06dc8507c6799348f398af31a362a8
 - kind: project-relative
   target: claude
   value: .claude/skills/r-github-pipeline/container.mk
