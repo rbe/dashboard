@@ -31,9 +31,6 @@ KEEP_VERSIONS ?= 2
 NODE_VERSION ?= 24
 NODE_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm-slim
 CI_IMAGE ?= localhost/$(NAME):ci
-# curl runs in this image for the smoke check of make build. It joins
-# the network of the smoke container, so no port of the host is used.
-CURL_IMAGE ?= docker.io/curlimages/curl:8.17.0
 
 HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. Node $(NODE_VERSION) stays in the image. npm start is the Vite dev server on http://127.0.0.1:$(DEV_PORT). The data file is ./$(DATA_FILE).
 

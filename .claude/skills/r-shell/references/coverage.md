@@ -13,7 +13,7 @@
 ## `make test-changed`
 
 - `make test-changed` selects by bats file. A bats file covers each script that its tests ran, and it covers itself.
-- It gives the files that `changed_tests.py --print` names to `bats`.
+- `TEST_CHANGED_RUNNER = $(BATS)` gets the files that `changed_tests.py --print` names.
 - The map comes from `make coverage`. Without it, `make test-changed` fails and names `make coverage`.
 
 ## `make format`

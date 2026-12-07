@@ -37,10 +37,9 @@ COVERAGE_CMD = set -eu; \
 	  --test-reporter=lcov --test-reporter-destination=build/coverage/lcov.info $(UNIT_TESTS); \
 	$(PYTHON) .claude/skills/r-project-report/scripts/node_cover_map.py; \
 	REPORT=build/coverage/lcov.info $(DIFF_COVER)
-TEST_CHANGED_CMD = chosen=$$($(PYTHON) .claude/skills/r-project-report/scripts/changed_tests.py --print) || exit 1; \
-	chosen=$$(printf '%s' "$$chosen" | tr '\n' ' '); \
-	if [ -z "$$chosen" ]; then printf '%s\n' "test-changed: no test covers the changed files. make test runs the full suite."; \
-	else printf 'test-changed: %s\n' "$$chosen"; $(NODE) node --test $$chosen; fi
+# test-changed.mk passes the tests that the coverage map selects to
+# node --test. Without this line, node.mk runs vitest related.
+TEST_CHANGED_RUNNER = $(NODE) node --test
 
 include .claude/skills/r-project-setup/project.mk
 include .claude/skills/r-node/node.mk

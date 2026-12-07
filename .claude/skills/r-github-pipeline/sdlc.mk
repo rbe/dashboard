@@ -191,6 +191,12 @@ if [ "$$branch" = HEAD ] || [ "$$branch" = "$(DEFAULT_BRANCH)" ]; then \
 fi
 endef
 
+# Sets $1, $2, ... to the tab-separated fields of $row. No field may be
+# empty, because a tab in IFS joins empty fields. Needs tab.
+define SDLC_SPLIT_ROW
+set -f; old_ifs=$$IFS; IFS=$$tab; set -- $$row; IFS=$$old_ifs; set +f
+endef
+
 # Sets total, pending, and failed: the number of check runs of the commit
 # $sha in $repo, those not completed, and those completed with a result
 # other than success, skipped, or neutral. Only the newest run of each
@@ -301,8 +307,7 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 	$(THIS_MAKE) --no-print-directory gh-image; \
 	tab=$$(printf '\t'); tries=0; \
 	row=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(DEFAULT_BRANCH)&state=open" --jq '.[0] | select(. != null) | [(.number | tostring), .head.sha] | @tsv'); \
-	number=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$1 }'); \
-	sha=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$2 }'); \
+	$(SDLC_SPLIT_ROW); number=$${1:-}; sha=$${2:-}; \
 	if [ -z "$$number" ]; then echo "pull-request-merge: no open pull request from $$branch. Run make pull-request first." >&2; exit 1; fi; \
 	while :; do \
 	  $(SDLC_CHECK_COUNTS); \
@@ -315,81 +320,80 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 	if [ "$$failed" -gt 0 ] || [ "$$pending" -gt 0 ]; then echo "pull-request-merge: the checks of pull request $$number did not pass. Nothing merged." >&2; exit 1; fi; \
 	$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message
 
-# The CI job skills-update runs this target on a schedule. A pull request
-# whose head branch starts with ralfskills-v is the update of a night
-# before. If its checks all passed, the target merges it, unless
-# SKILLS_AUTO_MERGE is false, and starts CI on the default branch,
-# because a merge made with the token of the workflow starts no push run.
-# If its checks failed or still run, the pull request waits for a human.
-# With no such pull request, the target runs skills-bump. A new tag gets
-# the branch ralfskills-vX.Y.Z, then workflow-sync, a commit of apm.yml,
-# apm.lock.yaml, and .claude, a pull request, and a dispatch of ci.yml on
-# that branch, because a push made with the token of the workflow starts
-# no push run.
-# GitHub refuses a push that changes .github/workflows with the token of
-# the workflow. The repository secret SKILLS_TOKEN reaches the target as
-# the checkout token and GH_TOKEN, and the workflow sets SKILLS_TOKEN_SET
-# to true. Then the commit holds the workflow files that workflow-sync
-# changed, and a push or a merge starts a normal run, so no dispatch.
-# Without SKILLS_TOKEN_SET, the target restores .github/workflows and
-# writes `workflow-sync: pending` in the pull request body. A pull request
-# with that line is never merged here.
+# skills-update-ci is the nightly update of the skills (R-175, R-183).
+# If an update pull request is open, SKILLS_UPDATE_MERGE merges it when
+# its checks passed. Else SKILLS_UPDATE_OPEN opens one for a new tag.
+# references/makefile.md of this skill states the rules in full.
 # help-group: Delivery
 skills-update-ci: ## Match CI: merge the open RalfSkills update pull request when its checks passed, else open one for a new tag
 	@set -eu; \
-	$(SDLC_GH_REPO); \
-	$(THIS_MAKE) --no-print-directory gh-image; \
-	tab=$$(printf '\t'); \
 	def="$${SDLC_DEFAULT_BRANCH:-$(DEFAULT_BRANCH)}"; \
 	current=$$(git rev-parse --abbrev-ref HEAD); \
 	if [ "$$current" != "$$def" ]; then echo "skills-update-ci: the branch is '$$current'. The target runs on the default branch $$def only. Nothing changed."; exit 0; fi; \
+	$(SDLC_GH_REPO); \
+	$(THIS_MAKE) --no-print-directory gh-image; \
+	tab=$$(printf '\t'); \
 	row=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref, ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
-	if [ -n "$$row" ]; then \
-	  number=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$1 }'); \
-	  sha=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$2 }'); \
-	  head=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$3 }'); \
-	  pending_workflow=$$(printf '%s\n' "$$row" | awk -F "$$tab" '{ print $$4 }'); \
-	  if [ "$${SKILLS_AUTO_MERGE:-}" = false ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because SKILLS_AUTO_MERGE is false. Nothing merged."; exit 0; fi; \
-	  if [ "$$pending_workflow" = true ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because its workflow files need make workflow-sync. Nothing merged."; exit 0; fi; \
-	  $(SDLC_CHECK_COUNTS); \
-	  if [ "$$total" -eq 0 ]; then echo "skills-update-ci: pull request $$number ($$head) has no checks yet. Nothing merged."; exit 0; fi; \
-	  if [ "$$failed" -gt 0 ]; then echo "skills-update-ci: $$failed check(s) of pull request $$number ($$head) failed. It waits for a human. Nothing merged."; exit 0; fi; \
-	  if [ "$$pending" -gt 0 ]; then echo "skills-update-ci: $$pending check(s) of pull request $$number ($$head) still run. Nothing merged."; exit 0; fi; \
-	  $(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message; \
-	  if [ "$${SKILLS_TOKEN_SET:-}" = true ]; then echo "skills-update-ci: merged pull request $$number ($$head). The merge with SKILLS_TOKEN starts CI on $$def."; exit 0; fi; \
-	  $(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$$def" -f 'inputs[job]=report'; \
-	  echo "skills-update-ci: merged pull request $$number ($$head) and started CI on $$def."; \
-	  exit 0; \
-	fi; \
-	before=$$($(SKILLS_PINNED_REF)); \
-	$(THIS_MAKE) --no-print-directory skills-bump; \
-	after=$$($(SKILLS_PINNED_REF)); \
-	if [ "$$before" = "$$after" ]; then exit 0; fi; \
-	branch="ralfskills-$$after"; \
-	git checkout -b "$$branch"; \
-	base=$$(git rev-parse HEAD); \
-	sync=0; $(THIS_MAKE) --no-print-directory workflow-sync || sync=$$?; \
-	changed=$$(git status --porcelain -- .github/workflows); \
-	body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges when all checks pass, unless the repository variable SKILLS_AUTO_MERGE is false."; \
-	paths=""; for p in apm.yml apm.lock.yaml .claude; do if [ -e "$$p" ]; then paths="$$paths $$p"; fi; done; \
-	if [ "$${SKILLS_TOKEN_SET:-}" = true ] && [ "$$sync" -eq 0 ]; then \
-	  if [ -d .github/workflows ]; then paths="$$paths .github/workflows"; fi; \
-	elif [ -n "$$changed" ] || [ "$$sync" -ne 0 ]; then \
-	  git checkout -- .github/workflows; \
-	  if [ "$$sync" -ne 0 ]; then \
-	    note=$$(printf 'workflow-sync: pending\n\nThe template of the workflow changed and conflicts with the workflow files of this repository. A human merges it by hand: run make workflow-sync WORKFLOW_BASE=%s on this branch, resolve the conflicts, and push.' "$$base"); \
-	  else \
-	    note=$$(printf 'workflow-sync: pending\n\nThe template of the workflow changed. A human runs make workflow-sync WORKFLOW_BASE=%s on this branch and pushes it, because the repository secret SKILLS_TOKEN is not set.' "$$base"); \
-	  fi; \
-	  body=$$(printf '%s\n\n%s' "$$body" "$$note"); \
-	fi; \
-	git add -A -- $$paths; \
-	git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Update RalfSkills to $$after" -m "The pin of rbe/ralfskills in apm.yml moved from $$before to $$after."; \
-	git push --force origin "$$branch"; \
-	$(GH) api -X POST "repos/$$repo/pulls" -f title="Update RalfSkills to $$after" -f head="$$branch" -f base="$$def" -f body="$$body" --jq .html_url; \
-	if [ "$${SKILLS_TOKEN_SET:-}" = true ]; then echo "skills-update-ci: opened the pull request for $$after. The push with SKILLS_TOKEN starts CI on $$branch."; exit 0; fi; \
-	$(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$$branch" -f 'inputs[job]=report'; \
-	echo "skills-update-ci: opened the pull request for $$after and started CI on $$branch."
+	if [ -n "$$row" ]; then $(SKILLS_UPDATE_MERGE); else $(SKILLS_UPDATE_OPEN); fi
+
+# $(call SKILLS_UPDATE_START_CI,ref,what). A push or a merge made with
+# SKILLS_TOKEN starts a normal CI run. One made with the token of the
+# workflow starts none, so then the target dispatches ci.yml on ref with
+# the job report. Needs $repo.
+define SKILLS_UPDATE_START_CI
+if [ "$${SKILLS_TOKEN_SET:-}" = true ]; then \
+  echo "skills-update-ci: $(2). The push or merge with SKILLS_TOKEN starts CI on $(1)."; \
+else \
+  $(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$(1)" -f 'inputs[job]=report'; \
+  echo "skills-update-ci: $(2) and started CI on $(1)."; \
+fi
+endef
+
+# Merges the open update pull request of $row when every check passed,
+# SKILLS_AUTO_MERGE is not false, and the body has no `workflow-sync:
+# pending`. Else it says why the pull request waits.
+define SKILLS_UPDATE_MERGE
+$(SDLC_SPLIT_ROW); number=$${1:-}; sha=$${2:-}; head=$${3:-}; pending_workflow=$${4:-}; \
+if [ "$${SKILLS_AUTO_MERGE:-}" = false ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because SKILLS_AUTO_MERGE is false. Nothing merged."; exit 0; fi; \
+if [ "$$pending_workflow" = true ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because its workflow files need make workflow-sync. Nothing merged."; exit 0; fi; \
+$(SDLC_CHECK_COUNTS); \
+if [ "$$total" -eq 0 ]; then echo "skills-update-ci: pull request $$number ($$head) has no checks yet. Nothing merged."; exit 0; fi; \
+if [ "$$failed" -gt 0 ]; then echo "skills-update-ci: $$failed check(s) of pull request $$number ($$head) failed. It waits for a human. Nothing merged."; exit 0; fi; \
+if [ "$$pending" -gt 0 ]; then echo "skills-update-ci: $$pending check(s) of pull request $$number ($$head) still run. Nothing merged."; exit 0; fi; \
+$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message; \
+$(call SKILLS_UPDATE_START_CI,$$def,merged pull request $$number ($$head))
+endef
+
+# Runs skills-bump. A new tag gets the branch ralfskills-vX.Y.Z,
+# workflow-sync, a commit, and a pull request. The commit holds the
+# workflow files only with SKILLS_TOKEN and a clean workflow-sync, because
+# GitHub refuses a push of .github/workflows with the token of the
+# workflow. Else the target restores them, and the body says
+# `workflow-sync: pending` with the reason.
+define SKILLS_UPDATE_OPEN
+before=$$($(SKILLS_PINNED_REF)); \
+$(THIS_MAKE) --no-print-directory skills-bump; \
+after=$$($(SKILLS_PINNED_REF)); \
+if [ "$$before" = "$$after" ]; then exit 0; fi; \
+branch="ralfskills-$$after"; \
+git checkout -b "$$branch"; \
+base=$$(git rev-parse HEAD); \
+sync=0; $(THIS_MAKE) --no-print-directory workflow-sync || sync=$$?; \
+body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges when all checks pass, unless the repository variable SKILLS_AUTO_MERGE is false."; \
+paths=""; for p in apm.yml apm.lock.yaml .claude; do if [ -e "$$p" ]; then paths="$$paths $$p"; fi; done; \
+reason=""; \
+if [ "$$sync" -ne 0 ]; then reason="The template of the workflow changed and conflicts with the workflow files of this repository. A human merges it by hand"; \
+elif [ -n "$$(git status --porcelain -- .github/workflows)" ] && [ "$${SKILLS_TOKEN_SET:-}" != true ]; then reason="The template of the workflow changed, and the repository secret SKILLS_TOKEN is not set. A human pushes the result"; fi; \
+if [ -n "$$reason" ]; then \
+  git checkout -- .github/workflows; \
+  body=$$(printf '%s\n\nworkflow-sync: pending\n\n%s: run make workflow-sync WORKFLOW_BASE=%s on this branch, resolve any conflict, and push.' "$$body" "$$reason" "$$base"); \
+elif [ -d .github/workflows ]; then paths="$$paths .github/workflows"; fi; \
+git add -A -- $$paths; \
+git -c user.name='$(BOT_NAME)' -c user.email='$(BOT_EMAIL)' commit -q -m "Update RalfSkills to $$after" -m "The pin of rbe/ralfskills in apm.yml moved from $$before to $$after."; \
+git push --force origin "$$branch"; \
+$(GH) api -X POST "repos/$$repo/pulls" -f title="Update RalfSkills to $$after" -f head="$$branch" -f base="$$def" -f body="$$body" --jq .html_url; \
+$(call SKILLS_UPDATE_START_CI,$$branch,opened the pull request for $$after)
+endef
 
 # workflow-sync carries a change of a workflow template into the workflow
 # file of the project. A project file is the template with optional
@@ -425,7 +429,7 @@ version: ## Print MAJOR.MINOR.PATCH-run. PRINT=tag prints the vX.Y.Z tag
 	  GIT_TERMINAL_PROMPT=0 git fetch --quiet --force --tags origin >&2 || true; \
 	  tag="$$($(GIT_DESCRIBE) 2>/dev/null || true)"; \
 	fi; \
-	printf '%s\n' "$$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$' \
+	printf '%s\n' "$$tag" | grep -Eq '$(SEMVER_RE)' \
 	  || { echo "No strict vMAJOR.MINOR.PATCH tag is nearest to HEAD (got '$${tag:-none}'). Refusing to invent a version." >&2; exit 1; }; \
 	if [ "$(PRINT)" = tag ]; then printf '%s\n' "$$tag"; exit 0; fi; \
 	printf '%s\n' "$(GITHUB_RUN_NUMBER)" | grep -Eq '^[1-9][0-9]*$$' \
@@ -436,14 +440,14 @@ check-tag: ## Fail when TAG is not a new vMAJOR.MINOR.PATCH at the tip of the de
 	@set -eu; \
 	tag="$${TAG:-}"; \
 	if [ -z "$$tag" ]; then echo "check-tag: set TAG=vMAJOR.MINOR.PATCH." >&2; exit 1; fi; \
-	printf '%s\n' "$$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$' \
+	printf '%s\n' "$$tag" | grep -Eq '$(SEMVER_RE)' \
 	  || { echo "check-tag: '$$tag' is not vMAJOR.MINOR.PATCH." >&2; exit 1; }; \
 	pushed="$${PUSHED:-}"; \
-	strict=$$(git tag -l 'v[0-9]*' | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$' || true); \
+	strict=$$(git tag -l 'v[0-9]*' | grep -E '$(SEMVER_RE)' || true); \
 	if printf '%s\n' "$$strict" | grep -qx "$$tag"; then \
 	  if [ -z "$$pushed" ] || [ "$$(git rev-parse "$$tag^{commit}")" != "$$(git rev-parse "$$pushed^{commit}")" ]; then echo "check-tag: the tag $$tag exists." >&2; exit 1; fi; \
 	fi; \
-	newest=$$(printf '%s\n%s\n' "$$strict" "$$tag" | grep . | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1); \
+	newest=$$(printf '%s\n%s\n' "$$strict" "$$tag" | grep . | sed 's/^v//' | $(SEMVER_MAX)); \
 	if [ "v$$newest" != "$$tag" ]; then echo "check-tag: $$tag is not newer than v$$newest." >&2; exit 1; fi; \
 	tip=$$(git rev-parse -q --verify "origin/$(DEFAULT_BRANCH)" || git rev-parse -q --verify "$(DEFAULT_BRANCH)" || true); \
 	if [ -n "$$pushed" ]; then \
