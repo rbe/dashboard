@@ -193,10 +193,12 @@ endef
 
 # Sets total, pending, and failed: the number of check runs of the commit
 # $sha in $repo, those not completed, and those completed with a result
-# other than success, skipped, or neutral. Needs $repo, $sha, and tab.
+# other than success, skipped, or neutral. Only the newest run of each
+# check name counts, so a new run replaces a failed run of the same job.
+# Needs $repo, $sha, and tab.
 define SDLC_CHECK_COUNTS
-raw=$$($(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '[(.check_runs | length), ([.check_runs[] | select(.status != "completed")] | length), ([.check_runs[] | select(.status == "completed") | select((.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") | not)] | length)] | @tsv'); \
-counts=$$(printf '%s\n' "$$raw" | awk -F "$$tab" '{ t += $$1; p += $$2; f += $$3 } END { print t + 0, p + 0, f + 0 }'); \
+raw=$$($(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, (.started_at // ""), .status, (.conclusion // "")] | @tsv'); \
+counts=$$(printf '%s\n' "$$raw" | sort -t "$$tab" -k1,1 -k2,2r | awk -F "$$tab" 'NF && !seen[$$1]++ { t++; if ($$3 != "completed") p++; else if ($$4 != "success" && $$4 != "skipped" && $$4 != "neutral") f++ } END { print t + 0, p + 0, f + 0 }'); \
 set -- $$counts; total=$$1; pending=$$2; failed=$$3
 endef
 
