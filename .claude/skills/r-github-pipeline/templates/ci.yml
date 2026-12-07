@@ -30,9 +30,10 @@
 # The target also runs make workflow-sync, which merges a change of this
 # template into the workflow files of the project. The optional repository
 # secret SKILLS_TOKEN is a fine-grained token with Contents, Pull
-# requests, Actions, and Workflows read and write, and Checks read, on the
-# repository. A private repository needs each of them. With
-# it, the pull request carries the workflow files, and a push or a merge
+# requests, Actions, and Workflows read and write on the repository. A
+# private repository needs each of them. A fine-grained token has no
+# Checks permission, so the job reads the check runs with its own token
+# (CHECKS_TOKEN). With SKILLS_TOKEN, the pull request carries the workflow files, and a push or a merge
 # starts a normal run. Without it, the pull request says
 # `workflow-sync: pending` and waits for a human.
 # The setting "Allow GitHub Actions to create and approve pull requests"
@@ -413,6 +414,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SKILLS_TOKEN || github.token }}
           SKILLS_TOKEN_SET: ${{ secrets.SKILLS_TOKEN != '' }}
+          CHECKS_TOKEN: ${{ github.token }}
           SKILLS_AUTO_MERGE: ${{ vars.SKILLS_AUTO_MERGE }}
 
   report:
