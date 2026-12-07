@@ -91,6 +91,15 @@ APM = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e GITHUB_APM_PA
 RUFF = podman run --rm -v "$(CURDIR)":/io:Z -w /io $(RUFF_IMAGE)
 COVERAGE_PYTHON = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(PYTHON_IMAGE) sh -c 'set -eu; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "coverage==$(COVERAGE_VERSION)"; PYTHONPATH=/tmp/py exec python3 "$$@"' python3
 
+# TOOL_RUN runs the image of a tool that no language skill covers, such as
+# PHP, with the project at /work: $(TOOL_RUN) IMAGE COMMAND. TOOL_RUN_ARGS
+# adds podman arguments before the image, such as --network none, or
+# $(PODMAN_NET_ARGS) for a tool that reads the network. Host mode does not
+# change it: a project that runs such a tool from the PATH sets its own
+# command.
+TOOL_RUN_ARGS ?=
+TOOL_RUN = podman run --rm $(TOOL_RUN_ARGS) -v "$(CURDIR)":/work:Z -w /work
+
 # Host mode (TOOLS=host, see podman-python.mk). Each shared tool runs
 # from the PATH of this machine, with build/host-tools/bin first. make
 # host-tools installs the pinned versions there: ruff, coverage,

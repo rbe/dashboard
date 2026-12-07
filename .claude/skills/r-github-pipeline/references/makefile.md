@@ -37,6 +37,7 @@ The project sets the command variables of `r-project-setup` above the include. I
 - If a recipe must not run under `make -n`, it calls `$(THIS_MAKE)`, not `$(MAKE)`. Make executes a recipe line that contains `$(MAKE)` during a dry run, and that line could push an image.
 - `ci` calls `$(MAKE)`, so that `make -n ci` goes through the child targets. `ci` does not publish.
 - `$(GH)` runs the GitHub CLI in the image that `make gh-image` builds. The token is `GH_TOKEN` or `GITHUB_TOKEN` of the environment, on a laptop and in CI.
+- On a laptop the token sits in the keyring of the host. `$(GH_TOKEN_FROM_KEYRING)`, as the first line of a recipe, exports it as `GH_TOKEN` when `GH_TOKEN` is empty. A container gets it with `-e GH_TOKEN` by name. The host needs no `gh` for this.
 - The cleanup recipes list with `gh api --jq`. An `awk` plan inside the cleanup recipe selects the versions to keep.
 
 ## Targets of sdlc.mk
@@ -50,6 +51,8 @@ The project sets the command variables of `r-project-setup` above the include. I
 | `check-tag` | Run it before the tag is pushed, as `make check-tag TAG=vX.Y.Z`. Fails unless `TAG` is `vMAJOR.MINOR.PATCH`, does not exist, is newer than every strict `v*` tag, and `HEAD` is the tip of the default branch. The pre-push hook runs it with `PUSHED=<commit>` for a pushed `v*` tag: then the tag may exist at that commit, and that commit must be the tip of the default branch |
 | `publish-tags` | Prints the version. Prints `latest` only when the ref is the default branch or `GITHUB_REF` is not set |
 | `gh-image` | Builds the image of the GitHub CLI, one time |
+| `gh-token` | Prints the GitHub token of the host keyring, service `GH_KEYRING_SERVICE` (default `gh:github.com`). Reads the macOS Keychain with `security`, or the Secret Service of Linux with `secret-tool`. Decodes a `go-keyring-base64:` value of `gh`. Fails and names `make gh-login` when no token is there |
+| `gh-login` | Saves a GitHub token that the user pastes at the prompt of `security` or `secret-tool` in the host keyring. The token is never an argument of a command |
 | `ci-status` | Prints the result of the CI run for `HEAD`, or for `SHA=<sha>`. Fails when the run failed, did not finish, or does not exist. `WAIT=1` waits for the end |
 | `ci-scope` | Prints `board-only=true` and writes it to `GITHUB_OUTPUT` when the push changes only `CI_BOARD_FILES` and `make ci-status` passes for the base commit. Else prints `board-only=false`. The base is `CI_BEFORE`, else the merge base with `origin/DEFAULT_BRANCH`. A missing base, another event than `push`, or any other file gives `false`. Writes the reason to `build/summaries/ci-scope.md` |
 | `pull-request` | Opens a pull request from the current branch to `DEFAULT_BRANCH`. `TITLE` and `BODY` are optional. Prints the open one when it exists. Uses `gh api` REST routes only |

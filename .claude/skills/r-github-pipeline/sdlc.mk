@@ -55,6 +55,7 @@
 #   GH_VERSION       the GitHub CLI release in the image
 #   GH_BASE_IMAGE    the base of that image
 #   GH_IMAGE         the local name of that image
+#   GH_KEYRING_SERVICE  the keyring service of the token that gh-token reads
 #
 # The CI result and pull request targets run the GitHub CLI in that
 # image. The image has no Git, so a recipe reads Git on the host. The
@@ -122,6 +123,19 @@ ifeq ($(value TOOLS),host)
 GH = gh
 endif
 
+# The GitHub login of this machine sits in the keyring of the host, which
+# a container cannot read. gh of the host saves it there under the service
+# GH_KEYRING_SERVICE. gh-token reads it with security (the macOS Keychain)
+# or secret-tool (the Secret Service of Linux), so the host needs no gh.
+# GH_TOKEN_FROM_KEYRING, as the first line of a recipe, exports that token
+# as GH_TOKEN when GH_TOKEN is empty. A container then gets it with
+# -e GH_TOKEN by name: the value is in no file, no volume, and no argument.
+# podman inspect shows it while the container runs.
+GH_KEYRING_SERVICE ?= gh:github.com
+GH_TOKEN_FROM_KEYRING = if [ -z "$${GH_TOKEN:-}" ]; then \
+	GH_TOKEN=$$($(THIS_MAKE) -s --no-print-directory gh-token) || exit 1; fi; \
+	export GH_TOKEN
+
 # Nearest ancestor tag whose name starts with v and a digit. Empty when
 # none exists. version rejects anything that is not vMAJOR.MINOR.PATCH.
 GIT_DESCRIBE = git describe --tags --abbrev=0 --match 'v[0-9]*'
@@ -132,7 +146,7 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # setup, build, test, and the publish targets are phony here so a build/
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
-	publish-container publish-github image run stop clean gh-image \
+	publish-container publish-github image run stop clean gh-image gh-token gh-login \
 	ci-status ci-scope pull-request pull-request-merge skills-update-ci workflow-sync \
 	cleanup-container-versions cleanup-github-releases cleanup-actions-artifacts
 
@@ -229,6 +243,37 @@ gh-image: ## Build the image of the GitHub CLI, once
 	  'RUN set -eu; case "$$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "gh-image: no GitHub CLI for $$(uname -m)" >&2; exit 1 ;; esac; name="gh_$${GH_VERSION}_linux_$${arch}"; wget -q -O /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v$${GH_VERSION}/$${name}.tar.gz"; tar -xzf /tmp/gh.tar.gz -C /tmp; mv "/tmp/$${name}/bin/gh" /usr/local/bin/gh; rm -r /tmp/gh.tar.gz "/tmp/$${name}"' \
 	  'ENTRYPOINT ["gh"]' \
 	| podman build $(PODMAN_NET_ARGS) --build-arg GH_VERSION="$(GH_VERSION)" -t "$(GH_IMAGE)" -f - . >&2
+
+# help-group: Tools
+# gh saves a token as go-keyring-base64:<base64> or as plain text.
+gh-token: ## Print the GitHub token of the host keyring (GH_KEYRING_SERVICE). The host needs no gh
+	@set -eu; \
+	if command -v security >/dev/null 2>&1; then \
+	  raw=$$(security find-generic-password -s '$(GH_KEYRING_SERVICE)' -w 2>/dev/null) || raw=; \
+	elif command -v secret-tool >/dev/null 2>&1; then \
+	  raw=$$(secret-tool lookup service '$(GH_KEYRING_SERVICE)' 2>/dev/null) || raw=; \
+	else \
+	  echo "gh-token: no keyring tool. macOS has security, Linux needs secret-tool." >&2; exit 1; \
+	fi; \
+	if [ -z "$$raw" ]; then echo "gh-token: no token under $(GH_KEYRING_SERVICE). Run: make gh-login" >&2; exit 1; fi; \
+	case "$$raw" in \
+	  go-keyring-base64:*) printf '%s' "$${raw#go-keyring-base64:}" | base64 -d ;; \
+	  *) printf '%s' "$$raw" ;; \
+	esac; \
+	echo
+
+# security reads the token at its own prompt, and secret-tool reads it from
+# stdin, so the token is never an argument of a command.
+gh-login: ## Save a GitHub token that you paste in the host keyring (GH_KEYRING_SERVICE). The host needs no gh
+	@set -eu; \
+	echo "Create a token on https://github.com/settings/tokens, then paste it at the prompt." >&2; \
+	if command -v security >/dev/null 2>&1; then \
+	  security add-generic-password -U -s '$(GH_KEYRING_SERVICE)' -a '' -l '$(GH_KEYRING_SERVICE)' -w; \
+	elif command -v secret-tool >/dev/null 2>&1; then \
+	  secret-tool store --label='$(GH_KEYRING_SERVICE)' service '$(GH_KEYRING_SERVICE)' username ''; \
+	else \
+	  echo "gh-login: no keyring tool. macOS has security, Linux needs secret-tool." >&2; exit 1; \
+	fi
 
 # help-group: Delivery
 ci-status: ## Print the CI result of HEAD (SHA=<sha>). WAIT=1 waits for the end. Fails unless the run passed
