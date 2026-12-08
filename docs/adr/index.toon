@@ -1,7 +1,6 @@
-adr_index[6]{id,status,title,adrs,skills,roadmap}:
+adr_index[5]{id,status,title,adrs,skills,roadmap}:
   ADR-0001,Accepted,The board is one Markdown file on this machine,,r-node;r-develop;r-review,
   ADR-0002,Accepted,shared/openapi.json is the contract of the HTTP API,ADR-0001,r-api-design;r-node;r-develop;r-review,
   ADR-0003,Accepted,The server listens on localhost over HTTPS with a self-signed certificate,ADR-0001;ADR-0002,r-security;r-node;r-develop;r-review,
   ADR-0004,Accepted,The app ships as a container image through the Make contract,,r-shell;r-node;r-develop;r-review;r-release,
-  ADR-0005,Accepted,Vitest selects the tests of make test-changed,ADR-0004,r-node;r-develop;r-review,
   ADR-0006,Accepted,The dashboard as a subsystem of OrgMe,,r-security;r-api-design;r-node;r-develop;r-review,W-1

@@ -3127,6 +3127,8 @@ HELP_GROUP_OF = {
     "stop": "Delivery",
     "apm": "Tools",
     "gh-image": "Tools",
+    "gh-token": "Tools",
+    "gh-login": "Tools",
     "npm": "Tools",
     "node-tooling": "Tools",
     "python-tooling": "Tools",

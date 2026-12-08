@@ -90,6 +90,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `HOST_TOOLS_DIR` | Where `host-tools` installs. Default `build/host-tools` |
 | `RUFF` | Runs ruff, the formatter and linter of Python. A Python project uses it in `FORMAT_CMD` and `LINT_CMD` |
 | `COVERAGE_PYTHON` | Runs a Python script with the package coverage. A Python project uses it in `COVERAGE_CMD` |
+| `TOOL_RUN`, `TOOL_RUN_ARGS` | `$(TOOL_RUN) IMAGE COMMAND` runs the image of a tool that no language skill covers, such as PHP, with the project at `/work`. `TOOL_RUN_ARGS` adds `podman` arguments before the image, such as `--network none` or `$(PODMAN_NET_ARGS)`. A project uses it and does not copy a `podman run` line. Host mode does not change it |
 | `BOARD_FILES` | The files that the close of a task changes. The pre-push hook accepts a commit that differs from `build/gates.ok` only in these files. Default `docs/history/ docs/ROADMAP.md docs/proposals/` |
 
 The language skill names the tool of `FORMAT_CMD`, `LINT_CMD`, `COVERAGE_CMD`, and `TEST_CHANGED_RUNNER`. `r-project-report` ships the test selection, and `test-changed.mk` passes it to that runner.
