@@ -104,24 +104,12 @@ SDLC_CI ?= setup build editorconfig format lint test integration coverage $(if $
 # leaves it at HEAD, which still holds the templates of the old pin.
 WORKFLOW_BASE ?= HEAD
 
-# The GitHub CLI runs in a local image. `make gh-image` builds it once:
-# the base image plus the release binary of GH_VERSION. A cleanup
-# target builds it first when it is missing. gh reads GH_TOKEN or
-# GITHUB_TOKEN from the environment. The work tree is /work, so a
-# release asset is a path under the project.
-GH_VERSION ?= 2.89.0
-GH_BASE_IMAGE ?= docker.io/library/alpine:3.22
-GH_IMAGE ?= localhost/sdlc-gh:$(GH_VERSION)
+# gh.mk holds GH, the GitHub CLI in Podman, and the target gh-image.
+include $(SDLC_MK_DIR)gh.mk
 GH_REPO ?= $(OWNER)/$(NAME)
 CI_WAIT_SECONDS ?= 15
 CI_WAIT_TRIES ?= 240
 CI_BOARD_FILES ?= $(BOARD_FILES)
-GH = podman run --rm -e GH_TOKEN -e GITHUB_TOKEN -e GH_HOST -e GITHUB_RUN_ID $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(GH_IMAGE)
-# Host mode (TOOLS=host of r-project-setup): gh runs from PATH, and
-# gh-image builds nothing.
-ifeq ($(value TOOLS),host)
-GH = gh
-endif
 
 # The GitHub login of this machine sits in the keyring of the host, which
 # a container cannot read. gh of the host saves it there under the service
@@ -146,7 +134,7 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # setup, build, test, and the publish targets are phony here so a build/
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
-	publish-container publish-github image run stop clean gh-image gh-token gh-login \
+	publish-container publish-github image run stop clean gh-token gh-login \
 	ci-status ci-scope pull-request pull-request-merge skills-update-ci workflow-sync \
 	cleanup-container-versions cleanup-github-releases cleanup-actions-artifacts
 
@@ -231,18 +219,6 @@ publish-tags: ## Print tags to push. latest only on the default branch
 	printf '%s\n' "$$tag"; \
 	$(SDLC_ON_DEFAULT); \
 	if [ "$$on_default" -eq 1 ]; then printf '%s\n' latest; fi
-
-# help-group: Tools
-gh-image: ## Build the image of the GitHub CLI, once
-	@set -eu; \
-	if [ "$(TOOLS)" = host ]; then exit 0; fi; \
-	if podman image exists "$(GH_IMAGE)"; then exit 0; fi; \
-	printf '%s\n' \
-	  'FROM $(GH_BASE_IMAGE)' \
-	  'ARG GH_VERSION' \
-	  'RUN set -eu; case "$$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "gh-image: no GitHub CLI for $$(uname -m)" >&2; exit 1 ;; esac; name="gh_$${GH_VERSION}_linux_$${arch}"; wget -q -O /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v$${GH_VERSION}/$${name}.tar.gz"; tar -xzf /tmp/gh.tar.gz -C /tmp; mv "/tmp/$${name}/bin/gh" /usr/local/bin/gh; rm -r /tmp/gh.tar.gz "/tmp/$${name}"' \
-	  'ENTRYPOINT ["gh"]' \
-	| podman build $(PODMAN_NET_ARGS) --build-arg GH_VERSION="$(GH_VERSION)" -t "$(GH_IMAGE)" -f - . >&2
 
 # help-group: Tools
 # gh saves a token as go-keyring-base64:<base64> or as plain text.

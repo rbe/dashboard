@@ -1843,13 +1843,17 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
     def test_the_github_cli_runs_in_podman_with_the_token_of_the_environment(self):
         """id: R-99"""
         sdlc = (self.PIPELINE / "sdlc.mk").read_text(encoding="utf-8")
-        self.assertRegex(sdlc, r"(?m)^GH_VERSION \?= \d+\.\d+\.\d+$")
-        self.assertRegex(sdlc, r"(?m)^GH_BASE_IMAGE \?= \S+:\S+$")
-        gh = re.search(r"^GH = (.+)$", sdlc, re.M).group(1)
+        # gh.mk defines the GitHub CLI, and sdlc.mk includes it.
+        gh_mk = (self.PIPELINE / "gh.mk").read_text(encoding="utf-8")
+        self.assertIn("\ninclude $(SDLC_MK_DIR)gh.mk\n", sdlc)
+        self.assertRegex(gh_mk, r"(?m)^GH_VERSION \?= \d+\.\d+\.\d+$")
+        self.assertRegex(gh_mk, r"(?m)^GH_BASE_IMAGE \?= \S+:\S+$")
+        gh = re.search(r"^GH = (.+)$", gh_mk, re.M).group(1)
         self.assertTrue(gh.startswith("podman run --rm "))
         self.assertIn("-e GH_TOKEN -e GITHUB_TOKEN", gh)
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
-        self.assertIn("\ngh-image: ## ", sdlc)
+        self.assertIn("\ngh-image: ## ", gh_mk)
+        self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
         self.assertEqual(sdlc.count("$(GH) api"), 18)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (

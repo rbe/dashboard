@@ -36,7 +36,7 @@ The project sets the command variables of `r-project-setup` above the include. I
 - `$(call SDLC_LOG,job,_job)` writes the output of `_job` to `build/logs/job.log`. If `_job` fails, it writes a failed summary. `_job` is the real recipe. The goal name contains no comma.
 - If a recipe must not run under `make -n`, it calls `$(THIS_MAKE)`, not `$(MAKE)`. Make executes a recipe line that contains `$(MAKE)` during a dry run, and that line could push an image.
 - `ci` calls `$(MAKE)`, so that `make -n ci` goes through the child targets. `ci` does not publish.
-- `$(GH)` runs the GitHub CLI in the image that `make gh-image` builds. The token is `GH_TOKEN` or `GITHUB_TOKEN` of the environment, on a laptop and in CI.
+- `$(GH)` runs the GitHub CLI in the image that `make gh-image` builds. Both stand in `gh.mk`, which `sdlc.mk` includes. A Makefile that needs only the GitHub CLI includes `gh.mk` after `project.mk`. The token is `GH_TOKEN` or `GITHUB_TOKEN` of the environment, on a laptop and in CI.
 - On a laptop the token sits in the keyring of the host. `$(GH_TOKEN_FROM_KEYRING)`, as the first line of a recipe, exports it as `GH_TOKEN` when `GH_TOKEN` is empty. A container gets it with `-e GH_TOKEN` by name. The host needs no `gh` for this.
 - The cleanup recipes list with `gh api --jq`. An `awk` plan inside the cleanup recipe selects the versions to keep.
 
