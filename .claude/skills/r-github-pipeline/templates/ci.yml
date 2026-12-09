@@ -11,7 +11,9 @@
 # Deps blocks: setup uploads that directory as the artifact deps, and
 # the jobs after it download it. A Gradle project keeps the Gradle
 # blocks: setup restores and saves the Gradle cache, and build and test
-# only restore it.
+# only restore it. A project with gradle/Containerfile gets its Gradle
+# tool image the same way: setup builds it and saves its tar, and build
+# and test load that tar.
 # A Gradle project that publishes a GitHub release with the
 # JAR keeps the Release blocks, and the JAR blocks if the image is built
 # from the tested JAR. With the JAR blocks deleted, build hands the image
@@ -93,6 +95,11 @@ env:
   # Gradle: keep for a Gradle project. An empty repository variable
   # MAVEN_MIRROR keeps Maven Central (r-jvm).
   MAVEN_MIRROR: ${{ vars.MAVEN_MIRROR }}
+  # The tar of the Gradle tool image. A project with gradle/Containerfile gets
+  # the image from the Actions cache: jvm.mk loads this file when it exists
+  # and saves the image there after a build. Without that Containerfile
+  # nothing reads it.
+  GRADLE_IMAGE_TAR: /home/runner/.cache/ralfskills/gradle-tool-image.tar
   # End of Gradle.
 
 jobs:
@@ -119,6 +126,13 @@ jobs:
           CI_BEFORE: ${{ github.event.before }}
         run: make ci-scope
       # Gradle: keep for a Gradle project. setup fills the Gradle cache.
+      - name: Restore the Gradle tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('gradle/Containerfile') != ''
+        id: gradle-tool-image
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.GRADLE_IMAGE_TAR }}
+          key: gradle-tool-image-${{ runner.os }}-${{ hashFiles('gradle/Containerfile', 'Makefile') }}
       - name: Restore the Gradle cache
         if: steps.scope.outputs.board-only != 'true'
         id: gradle-cache
@@ -145,6 +159,14 @@ jobs:
             ~/.gradle/projects/*/caches
             ~/.gradle/projects/*/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+      # make setup builds the tool image and writes GRADLE_IMAGE_TAR. A cache
+      # that missed is saved once, so build and test only load it.
+      - name: Save the Gradle tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('gradle/Containerfile') != '' && steps.gradle-tool-image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.GRADLE_IMAGE_TAR }}
+          key: ${{ steps.gradle-tool-image.outputs.cache-primary-key }}
       # End of Gradle.
       # Deps: keep when make setup packs the dependencies into
       # build/deps/, for example Node or Python.
@@ -179,6 +201,12 @@ jobs:
           path: build/deps
       # End of Deps.
       # Gradle: keep for a Gradle project.
+      - name: Restore the Gradle tool image
+        if: hashFiles('gradle/Containerfile') != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.GRADLE_IMAGE_TAR }}
+          key: gradle-tool-image-${{ runner.os }}-${{ hashFiles('gradle/Containerfile', 'Makefile') }}
       - name: Restore the Gradle cache
         uses: actions/cache/restore@v6
         with:
@@ -235,6 +263,12 @@ jobs:
           path: build/deps
       # End of Deps.
       # Gradle: keep for a Gradle project.
+      - name: Restore the Gradle tool image
+        if: hashFiles('gradle/Containerfile') != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.GRADLE_IMAGE_TAR }}
+          key: gradle-tool-image-${{ runner.os }}-${{ hashFiles('gradle/Containerfile', 'Makefile') }}
       - name: Restore the Gradle cache
         uses: actions/cache/restore@v6
         with:
@@ -260,6 +294,11 @@ jobs:
             build/test-results
             build/coverage
             build/reports
+            **/build/test-results
+            **/build/reports
+            !apm_modules/**
+            !node_modules/**
+            !.claude/**
           if-no-files-found: ignore
           retention-days: 1
 

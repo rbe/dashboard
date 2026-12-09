@@ -11,7 +11,9 @@
 # Deps blocks: setup uploads that directory as the artifact deps, and
 # the jobs after it download it. A Gradle project keeps the Gradle
 # blocks: setup restores and saves the Gradle cache, and build and test
-# only restore it.
+# only restore it. A project with gradle/Containerfile gets its Gradle
+# tool image the same way: setup builds it and saves its tar, and build
+# and test load that tar.
 # A Gradle project that publishes a GitHub release with the
 # JAR keeps the Release blocks, and the JAR blocks if the image is built
 # from the tested JAR. With the JAR blocks deleted, build hands the image
@@ -202,6 +204,11 @@ jobs:
             build/test-results
             build/coverage
             build/reports
+            **/build/test-results
+            **/build/reports
+            !apm_modules/**
+            !node_modules/**
+            !.claude/**
           if-no-files-found: ignore
           retention-days: 1
 
