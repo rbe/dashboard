@@ -30,7 +30,7 @@ The report is successful if the reader understands each sentence on the first re
    5. Not verified. What you could not run or read, and what only a chat claims.
    6. Risks and defects. Only those that you can point to, each with the location and the effect.
    7. Decisions for you. Each item is a question that the human answers with a selection. Give the options, the effect of each option, and your recommendation with one reason.
-   8. Glossary. Copy the rows of `docs/glossary.md` for each term that the report uses. The reader of the report then needs no other file.
+   8. Glossary. One sentence with a link to `docs/glossary.md`. Copy no row. A term that the glossary has no row for is defined at its first use in the report, and `r-record` adds its row.
 4. Read `references/cold-reader.md` and run the cold-reader check.
 5. Save the report as `docs/reports/state-YYYY-MM-DD.md`. Write each id as plain text, then run `make links`. It makes each id a link.
 6. For each choice with the board row `none` that must hold, ask `r-record` where it goes. A decision that need not hold gets no row. For each defect of section 6 and each question of section 7, ask `r-record` for a roadmap row of the kind `defect` or `question`.
