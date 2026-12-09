@@ -2115,7 +2115,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
                 check=True,
             ).stdout
         self.assertNotIn("MAVEN_MIRROR", plain)
-        self.assertNotIn("init.d", plain)
+        self.assertNotIn("maven-mirror.gradle", plain)
         self.assertIn(f"-e MAVEN_MIRROR={mirror}", mirrored)
         script = jvm.parent / "maven-mirror.gradle"
         self.assertIn(
@@ -2254,7 +2254,8 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
                 )
             else:
                 self.assertNotIn("actions/cache/save@", body, name)
-        self.assertEqual(text.count("actions/cache/save@"), 1)
+        # The Gradle cache and the tool image tar are saved once each, in setup.
+        self.assertEqual(text.count("actions/cache/save@"), 2)
 
     def test_a_client_package_has_one_generic_publish_workflow(self):
         """id: R-117"""
@@ -3142,6 +3143,7 @@ HELP_GROUP_OF = {
     "wrapper": "Tools",
     "jvm-tooling": "Tools",
     "podman-socket": "Tools",
+    "gradle-image": "Tools",
 }
 TARGET_WITH_HELP = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*):.*## ")
 
@@ -3427,7 +3429,7 @@ LANGUAGE_FILES = {
         ],
     },
     "r-jvm/jvm.mk": {
-        "targets": ["wrapper", "jvm-tooling", "podman-socket"],
+        "targets": ["wrapper", "gradle-image", "jvm-tooling", "podman-socket"],
         "variables": [
             "JDK_IMAGE",
             "GRADLE_VERSION",
@@ -3731,6 +3733,17 @@ class JacocoReportTest(unittest.TestCase):
             self.assertIn("- Line: 75.0% (3 covered, 1 missed)", text)
             self.assertIn("- Branch: n/a (0 covered, 0 missed)", text)
             self.assertNotIn("Class", text)
+
+    def test_the_summary_reads_the_report_file_that_the_caller_names(self):
+        """id: R-194"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = write(
+                root, "build/reports/jacoco/repo/jacocoRepo.xml", self.REPORT
+            )
+            jacoco_summary.write_summary(root, report)
+            text = (root / "build/summaries/coverage.md").read_text(encoding="utf-8")
+            self.assertIn("- Line: 75.0% (3 covered, 1 missed)", text)
 
     def test_no_report_removes_the_summary(self):
         """id: R-157"""

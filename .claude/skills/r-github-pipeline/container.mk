@@ -45,7 +45,21 @@
 #                 container, such as mkdir -p data
 #   RUN_INTERACTIVE  1 runs the image in the foreground with --rm -it,
 #                 for a terminal program, in place of detached with -d
-#                 (ARGS goes after the image name in both cases)
+#                 (ARGS goes after the image name in both cases). It
+#                 uses no pod
+#   POD           the Podman pod of run. Default NAME-pod. The pod
+#                 publishes only RUN_BIND:HOST_PORT. The image is the
+#                 container NAME in it, so more containers of the pod
+#                 reach it at 127.0.0.1:PORT
+#   POD_MEMBERS_CMD  a shell command that prints one line for each more
+#                 container of the pod: `<name> <image>`. Default: none.
+#                 The container is POD-<name>. An image that is not in
+#                 the local store is left out with one line, not an error
+#   POD_MEMBER_ARGS  extra podman run arguments of each member. The shell
+#                 variable $$name holds the member name, such as
+#                 -v "$(DATA_PATH)/$$name:/data:Z"
+#   POD_MEMBER_PREPARE  shell commands that run before each member
+#                 starts, and may use $$name and $$image. Default: true
 #   IMAGE_CONTEXT the build context. Default: .
 #   IMAGE_PREPARE shell commands that run before the image build, such as
 #                 a copy of the tested artifact into the context
@@ -92,6 +106,10 @@ RUN_PREPARE ?= true
 RUN_INTERACTIVE ?=
 RUN_IMAGE ?=
 RUN_BIND ?= 127.0.0.1
+POD ?= $(NAME)-pod
+POD_MEMBERS_CMD ?=
+POD_MEMBER_ARGS ?=
+POD_MEMBER_PREPARE ?= true
 
 # The HTTP smoke check. curl runs in the network of the smoke container.
 # SMOKE_CMD is recursive, so SMOKE_PATH may be set after this include.
@@ -108,6 +126,21 @@ if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! podman run --rm --networ
 if [ "$$ok" != 1 ]; then podman logs "$$name" >&2 || true; fi; \
 podman rm -f "$$name" >/dev/null 2>&1 || true; \
 test "$$ok" = 1
+endef
+# Starts the members that POD_MEMBERS_CMD prints. run tests for the
+# command in Make, so the command may hold any quote.
+define POD_START_MEMBERS
+members=$$($(POD_MEMBERS_CMD)); \
+printf '%s\n' "$$members" | while read -r name image; do \
+  [ -n "$$name" ] || continue; \
+  if ! podman image exists "$$image"; then \
+    printf '%s\n' "pod: $$name is not started: image $$image is missing"; \
+    continue; \
+  fi; \
+  $(POD_MEMBER_PREPARE); \
+  podman run -d --pod "$(POD)" --name "$(POD)-$$name" $(POD_MEMBER_ARGS) "$$image" >/dev/null || exit 1; \
+  printf '%s\n' "pod: $$name started from $$image"; \
+done
 endef
 SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm "$(CI_IMAGE)" $(SMOKE_ARGS))
 IMAGE_CONTEXT ?= .
@@ -210,19 +243,25 @@ ifeq ($(RUN_IMAGE),1)
 .PHONY: run stop check-host-port
 
 # help-group: Delivery
-run: check-host-port image ## Run the image detached on https://127.0.0.1:HOST_PORT. RUN_INTERACTIVE=1 runs it in the foreground
+run: check-host-port image ## Run the image in the pod POD on https://127.0.0.1:HOST_PORT. RUN_INTERACTIVE=1 runs it in the foreground
 	@set -eu; \
 	$(RUN_PREPARE); \
-	podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
 	if [ -n "$(RUN_INTERACTIVE)" ]; then \
+	  podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
 	  podman run --rm -it --name "$(NAME)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" -e PORT=$(PORT) $(RUN_ARGS) "$(IMAGE)" $(ARGS); \
-	else \
-	  podman run -d --name "$(NAME)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" -e PORT=$(PORT) $(RUN_ARGS) "$(IMAGE)" $(ARGS); \
-	  printf '%s\n' "$(NAME) at https://$(RUN_BIND):$(HOST_PORT)"; \
-	fi
+	  exit 0; \
+	fi; \
+	podman pod rm -f "$(POD)" >/dev/null 2>&1 || true; \
+	podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
+	podman pod create --name "$(POD)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" >/dev/null; \
+	podman run -d --pod "$(POD)" --name "$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(IMAGE)" $(ARGS) >/dev/null; \
+	$(if $(strip $(POD_MEMBERS_CMD)),$(POD_START_MEMBERS); ) \
+	printf '%s\n' "$(NAME) at https://$(RUN_BIND):$(HOST_PORT)"
 
-stop: ## Remove the container that run started
+stop: ## Remove the pod and the container that run started
+	@podman pod rm -f "$(POD)" >/dev/null 2>&1 || true
 	@podman rm -f "$(NAME)" >/dev/null 2>&1 || true
+	@printf '%s\n' "Stopped $(POD)"
 
 check-host-port:
 	@set -eu; \

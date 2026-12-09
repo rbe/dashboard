@@ -4,6 +4,10 @@
 JacocoReport writes jacocoTestReport.xml under build/reports/jacoco. A
 file named jacoco.xml is not that report. The report job of
 r-github-pipeline reads build/summaries/.
+
+Usage: jacoco_summary.py [REPORT.xml]. Without an argument the script
+reads jacocoTestReport.xml. With one, it reads that file, for example the
+report of every module that reports.gradle of r-jvm writes.
 """
 
 import sys
@@ -44,10 +48,15 @@ def summary_lines(report: ET.Element) -> list[str]:
     return lines
 
 
-def write_summary(root: Path) -> None:
+def write_summary(root: Path, report_file: Path | None = None) -> None:
     reports = root / REPORTS
     summary = root / SUMMARY
-    matches = sorted(reports.rglob("jacocoTestReport.xml")) if reports.is_dir() else []
+    if report_file is not None:
+        matches = [report_file] if report_file.is_file() else []
+    else:
+        matches = (
+            sorted(reports.rglob("jacocoTestReport.xml")) if reports.is_dir() else []
+        )
     if not matches:
         summary.unlink(missing_ok=True)
         return
@@ -63,5 +72,5 @@ def write_summary(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    write_summary(Path.cwd())
+    write_summary(Path.cwd(), Path(sys.argv[1]) if len(sys.argv) > 1 else None)
     sys.exit(0)

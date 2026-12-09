@@ -104,6 +104,16 @@ SDLC_CI ?= setup build editorconfig format lint test integration coverage $(if $
 # leaves it at HEAD, which still holds the templates of the old pin.
 WORKFLOW_BASE ?= HEAD
 
+# A project deletes the optional blocks of the template that it does not
+# need, such as the Gradle blocks of a Node project. A template change inside
+# such a block would conflict in the merge. workflow-sync therefore removes
+# from the old and the new template each block kind that the project file
+# does not hold. $$drop is the list of those kinds, each between spaces.
+WORKFLOW_DROP_BLOCKS = awk -v drop="$$drop" ' \
+	skip == "" && /^ *\# [A-Za-z]+: keep/ { k = $$0; sub(/^ *\# /, "", k); sub(/:.*/, "", k); if (index(drop, " " k " ")) { skip = k; next } } \
+	skip != "" { if ($$0 ~ ("^ *\# End of " skip "[.]")) skip = ""; next } \
+	{ print }'
+
 # gh.mk holds GH, the GitHub CLI in Podman, and the target gh-image.
 include $(SDLC_MK_DIR)gh.mk
 GH_REPO ?= $(OWNER)/$(NAME)
@@ -435,7 +445,13 @@ workflow-sync: ## Merge a change of the workflow templates into .github/workflow
 	  merged="build/workflow-sync-$$name"; \
 	  if ! git show "$(WORKFLOW_BASE):$$tpl" > "$$old" 2>/dev/null; then echo "workflow-sync: $$file is unchanged. The old template is not in $(WORKFLOW_BASE)."; continue; fi; \
 	  if cmp -s "$$old" "$$tpl"; then echo "workflow-sync: $$file is unchanged. The template did not change."; continue; fi; \
-	  if git merge-file -p -L "$$file" -L "template at $(WORKFLOW_BASE)" -L "template" "$$file" "$$old" "$$tpl" > "$$merged"; then \
+	  new="build/workflow-sync-new-$$name"; \
+	  drop=$$(sed -n 's/^ *# \([A-Za-z][A-Za-z]*\): keep.*/\1/p' "$$tpl" | sort -u | while read -r kind; do \
+	    grep -q "^ *# $$kind: keep" "$$file" || printf '%s\n' "$$kind"; done); \
+	  drop=" $$(printf '%s ' $$drop)"; \
+	  $(WORKFLOW_DROP_BLOCKS) "$$old" > "$$old.kept"; mv "$$old.kept" "$$old"; \
+	  $(WORKFLOW_DROP_BLOCKS) "$$tpl" > "$$new"; \
+	  if git merge-file -p -L "$$file" -L "template at $(WORKFLOW_BASE)" -L "template" "$$file" "$$old" "$$new" > "$$merged"; then \
 	    cp "$$merged" "$$file"; echo "workflow-sync: $$file follows the template change."; \
 	  else \
 	    echo "workflow-sync: $$file conflicts with the template change. Merge it by hand." >&2; failed=1; \
