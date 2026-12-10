@@ -11,6 +11,7 @@
   - Host mode ignores `NODE_RUN_ARGS` and `NODE_USER`.
 - `node.mk` has the targets `npm` and `node-tooling`. The Makefile includes it with `include .claude/skills/r-node/node.mk` after `project.mk` or `sdlc.mk`. To change a variable of `node.mk`, set it before that include.
 - `templates/Makefile.node` fills in each command variable for `node --test`, Prettier, and ESLint.
+- `make lint` also runs `tsc --noEmit` for each tsconfig file in `TYPECHECK_PROJECTS`. The default is `tsconfig.json` when it exists. A project with more tsconfig files, or a `tsconfig.json` that only extends another file, sets the list, for example `TYPECHECK_PROJECTS = tsconfig.client.json tsconfig.server.json`. `make test` runs no typecheck. `typescript` must be a dev dependency.
 - `templates/prettierignore` and `templates/eslint.config.mjs` are the files that Prettier and ESLint need.
 
 ## `make node-tooling`
