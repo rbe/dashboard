@@ -31,7 +31,9 @@ INTEGRATION_CMD = $(NODE) node --test $(INTEGRATION_TESTS)
 NODE_DEPS = if [ ! -d node_modules ] && [ -f package-lock.json ]; then $(NODE) npm ci; fi
 FORMAT_CMD = $(NODE_DEPS) && $(NODE) npm exec -- prettier --check .
 FORMAT_FIX_CMD = $(NODE_DEPS) && $(NODE) npm exec -- prettier --write .
-LINT_CMD = $(NODE_DEPS) && $(NODE) npm exec -- eslint .
+# lint also runs tsc --noEmit for each file of TYPECHECK_PROJECTS
+# (node.mk). Without TypeScript the list is empty and the check is true.
+LINT_CMD = $(NODE_DEPS) && $(NODE) npm exec -- eslint . && $(NODE_TYPECHECK)
 COVERAGE_CMD = set -eu; \
 	NODE_V8_COVERAGE=/work/build/coverage/v8 $(NODE) node --test --experimental-test-coverage \
 	  --test-reporter=lcov --test-reporter-destination=build/coverage/lcov.info $(UNIT_TESTS); \

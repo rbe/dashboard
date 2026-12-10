@@ -24,7 +24,7 @@ This skill names the tools and the Make targets for JavaScript and TypeScript fi
 </steps>
 
 <rules>
-- The formatter is Prettier. The linter is ESLint, also for TypeScript.
+- The formatter is Prettier. The linter is ESLint, also for TypeScript. `make lint` also runs the TypeScript typecheck, and `make test` does not.
 - The comment at the top of `templates/Makefile.node` explains each command.
 - The targets `npm` and `node-tooling` are in `node.mk` beside this skill. The Makefile includes it after `project.mk`.
 - A library sets `exports` and `files` in `package.json`. `make build` then packs only the source. `references/tooling.md` has the command.

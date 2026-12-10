@@ -76,6 +76,17 @@ TEST_CHANGED_CMD = set -eu; \
 	else printf 'test-changed: vitest related %s\n' "$$changed"; $(NODE) npm exec -- vitest related --run $$changed; fi
 endif
 
+# The TypeScript typecheck of make lint. TYPECHECK_PROJECTS lists the
+# tsconfig files that tsc checks, one run each, before or after this
+# include. The default is tsconfig.json when it exists. A project with
+# more than one tsconfig file, or a tsconfig.json that only extends
+# another file, sets the list. An empty list checks nothing.
+# NODE_TYPECHECK is a shell command. LINT_CMD of templates/Makefile.node
+# runs it after ESLint. --no stops npm exec from downloading a package
+# named tsc when the project has no typescript dev dependency.
+TYPECHECK_PROJECTS ?= $(wildcard tsconfig.json)
+NODE_TYPECHECK = $(foreach p,$(TYPECHECK_PROJECTS),$(NODE) npm exec --no -- tsc --noEmit -p $(p) &&) true
+
 .PHONY: npm
 .PHONY: node-tooling
 
