@@ -60,6 +60,7 @@ endef
 # Tests whose coverage includes a file in the diff. Not a CI substitute for test.
 # help-group: Gates
 test-changed: ## Run the tests that cover the diff
+	@$(TOOL_IMAGE_ENSURE)
 	@$(if $(strip $(value TEST_CHANGED_CMD) $(value TEST_CHANGED_RUNNER)),$(TEST_CHANGED_RUN),$(TEST_CHANGED_STUB))
 
 # help is the default goal. This fragment does not take it.

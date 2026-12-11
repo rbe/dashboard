@@ -100,6 +100,22 @@ COVERAGE_PYTHON = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 $(PO
 TOOL_RUN_ARGS ?=
 TOOL_RUN = podman run --rm $(TOOL_RUN_ARGS) -v "$(CURDIR)":/work:Z -w /work
 
+# The Podman API socket of this user, for a tool that starts containers,
+# such as a Testcontainers test or an image build in a test. On a Mac,
+# podman info names the socket inside the Podman machine, where the
+# container that runs the tool runs. A Podman client on a Mac can write
+# that path with the prefix unix://. sed removes the prefix, because
+# podman run -v takes a path and reads a second colon as an option.
+PODMAN_SOCKET ?= $$(podman info --format '{{.Host.RemoteSocket.Path}}' | sed 's|^unix://||')
+# PODMAN_SOCKET_ARGS gives a container that runs a tool the socket and the
+# two variables that Podman and Docker clients read. Any runner adds it
+# through its run arguments, for example
+#   NODE_RUN_ARGS = $(PODMAN_SOCKET_ARGS)
+# also PYTHON_RUN_ARGS, GO_RUN_ARGS, GRADLE_RUN_ARGS, and TOOL_RUN_ARGS.
+# make podman-socket starts the socket first. In host mode it is empty,
+# because a tool on the host uses the engine of the host.
+PODMAN_SOCKET_ARGS = -v "$(PODMAN_SOCKET)":/run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock
+
 # Host mode (TOOLS=host, see podman-python.mk). Each shared tool runs
 # from the PATH of this machine, with build/host-tools/bin first. make
 # host-tools installs the pinned versions there: ruff, coverage,
@@ -108,6 +124,7 @@ TOOL_RUN = podman run --rm $(TOOL_RUN_ARGS) -v "$(CURDIR)":/work:Z -w /work
 # Podman. A language skill sets its own tool for host mode.
 HOST_TOOLS_DIR ?= $(CURDIR)/build/host-tools
 ifeq ($(value TOOLS),host)
+PODMAN_SOCKET_ARGS =
 export PATH := $(HOST_TOOLS_DIR)/bin:$(PATH)
 EDITORCONFIG = editorconfig-checker
 RUFF = ruff
@@ -117,7 +134,7 @@ APM = apm
 setup: host-tools
 endif
 
-.PHONY: host-tools
+.PHONY: host-tools podman-socket
 
 # help-group: Tools
 host-tools: ## Install the pinned tools of host mode (TOOLS=host) into build/host-tools
@@ -128,6 +145,40 @@ host-tools: ## Install the pinned tools of host mode (TOOLS=host) into build/hos
 	"$(HOST_TOOLS_DIR)/bin/pip" install --disable-pip-version-check -q "ruff==$(RUFF_VERSION)" "coverage==$(COVERAGE_VERSION)" "diff-cover==$(DIFF_COVER_VERSION)" "apm-cli==$(APM_VERSION)"; \
 	GOBIN="$(HOST_TOOLS_DIR)/bin" go install "github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker@v$(EDITORCONFIG_VERSION)"; \
 	printf '%s\n' "host-tools: installed into $(HOST_TOOLS_DIR)"
+
+# A Podman that runs through a machine (ServiceIsRemote) has its socket
+# already. Rootless Podman keeps its mount namespace apart, so the recipe
+# checks that the socket is a socket there. It runs podman system migrate
+# once when it is not.
+# help-group: Tools
+podman-socket: ## Start the Podman API socket of this user when it is off. PODMAN_SOCKET_ARGS needs it
+	@set -eu; \
+	if [ "$$(podman info --format '{{.Host.ServiceIsRemote}}')" = true ]; then exit 0; fi; \
+	sock=$(PODMAN_SOCKET); \
+	if [ ! -S "$$sock" ] && command -v systemctl >/dev/null 2>&1; then \
+		systemctl --user start podman.socket 2>/dev/null || true; \
+	fi; \
+	if [ ! -S "$$sock" ]; then \
+		mkdir -p build "$$(dirname "$$sock")"; \
+		nohup podman system service --time=0 "unix://$$sock" > build/podman-service.log 2>&1 & \
+		for i in 1 2 3 4 5 6 7 8 9 10; do \
+			if [ -S "$$sock" ]; then break; fi; \
+			sleep 1; \
+		done; \
+	fi; \
+	if [ ! -S "$$sock" ]; then \
+		echo "The Podman socket $$sock did not open. See build/podman-service.log." >&2; \
+		exit 1; \
+	fi; \
+	if [ "$$(id -u)" != 0 ] && ! podman unshare test -S "$$sock"; then \
+		echo "podman-socket: $$sock is not in the mount namespace of rootless Podman. podman system migrate restarts its pause process." >&2; \
+		podman system migrate; \
+	fi; \
+	if [ "$$(id -u)" != 0 ] && ! podman unshare test -S "$$sock"; then \
+		echo "The Podman socket $$sock is not in the mount namespace of rootless Podman." >&2; \
+		exit 1; \
+	fi; \
+	echo "podman-socket: $$sock"
 
 # help is the default goal. This fragment does not take it.
 .DEFAULT_GOAL := help

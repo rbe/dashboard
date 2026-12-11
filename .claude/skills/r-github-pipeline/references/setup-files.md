@@ -11,6 +11,7 @@ A path that starts with `templates/`, and `sdlc.mk` and `container.mk`, are file
 | `templates/ci.yml` | The source of `.github/workflows/ci.yml` for every language. Marked optional blocks: Node, Image, JAR, Release. Delete the blocks that the project does not need |
 | `templates/Makefile.image` | The image block of a project on the Makefile of its language skill: Python, Go, Node, Gradle, or another language. Marked optional blocks: Node web app, JAR, Release (`publish-github`) |
 | `templates/Containerfile.node`, `templates/Containerfile.gradle`, `templates/Containerfile.python`, `templates/Containerfile.golang` | The source of `Containerfile`, by toolchain |
+| `templates/launcher.sh` | The source of the launcher that `make install` writes to `PREFIX/bin/NAME` when the project sets `INSTALL_LAUNCHER = 1` |
 | `templates/publish-client.yml` | The source of `.github/workflows/publish-client.yml`, for a project with `client/package.json` |
 | `templates/pipeline-rules.md` | The source of `docs/pipeline-rules.md` |
 | `templates/containerignore`, `templates/gitignore` | The source of `.containerignore` and `.gitignore` |

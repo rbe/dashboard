@@ -28,7 +28,6 @@ PACKAGE ?= $(OWNER)/$(NAME)
 # OWNER = <github owner>
 # NAME = <image name>
 KEEP_VERSIONS ?= 2
-CI_IMAGE ?= localhost/$(NAME):ci
 PUBLISH_IMAGE = 1
 SDLC_JOBS = setup build test publish-container
 SDLC_CI = setup build editorconfig format lint test integration coverage report

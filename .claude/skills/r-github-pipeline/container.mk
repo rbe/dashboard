@@ -13,7 +13,15 @@
 #                 ghcr.io/OWNER/NAME
 #   NAME          image name. Default: the repository name in the URL of
 #                 the git remote origin, else the name of the directory
-#   IMAGE         ghcr.io/owner/name, no tag. Replaces OWNER and NAME
+#   IMAGE         ghcr.io/owner/name, no tag. Replaces OWNER and NAME.
+#                 Only publish-container uses it: the local build never
+#                 carries this name
+#   LOCAL_IMAGE   the local tag of image. Default localhost/NAME:local.
+#                 smoke, save, run, and the install launcher use it
+#   LOCAL_VERSION the second local tag, localhost/NAME:LOCAL_VERSION.
+#                 Default: git describe of the newest v tag without the v,
+#                 else the short commit, -dirty for a changed tree, and
+#                 0.0.0-local without Git
 #   CONTAINERFILE default Containerfile
 #   IMAGE_BUILD_ARGS  extra podman build arguments, such as --build-arg X=Y
 #   SMOKE_CMD     the one check that the image runs. A non-zero exit
@@ -36,6 +44,16 @@
 #                 image of curl
 #   RUN_IMAGE     1 adds the targets run and stop. A project that
 #                 defines its own run and stop leaves this unset
+#   INSTALL_LAUNCHER  1 adds the targets install and uninstall: install
+#                 writes the launcher PREFIX/bin/NAME (PREFIX default
+#                 ~/.local, DESTDIR honoured) from templates/launcher.sh.
+#                 Set it only when the project has no native install.
+#                 The launcher runs LOCAL_IMAGE when it exists, else
+#                 IMAGE:latest, or the image that the variable NAME_IMAGE names
+#                 (NAME in upper case, - written as _)
+#   LAUNCH_ARGS   extra podman run arguments written into the launcher,
+#                 such as -v "$${XDG_DATA_HOME:-$$HOME/.local/share}/NAME:/data:Z".
+#                 The launcher expands shell text in them when it runs
 #   PORT          the port inside the container. Default 443
 #   HOST_PORT     the port of the host that run binds. Default 8443.
 #                 It must be above 1024, so no root privileges are
@@ -82,6 +100,11 @@
 # kernel has no binfmt entry for a foreign platform. On macOS the Podman
 # machine needs nothing. A missing tool stops the target with its name.
 #
+# The image tags. image gives the local image two tags, LOCAL_IMAGE and
+# localhost/NAME:LOCAL_VERSION, and never the ghcr.io name. Only
+# publish-container gives the image the name IMAGE, with the tags
+# <X.Y.Z>-<run> and latest.
+#
 # GNU Make 3.81. See project.mk for the rules of a recipe.
 
 ifndef CONTAINER_MK
@@ -90,7 +113,10 @@ CONTAINER_MK := 1
 # NAME comes from tools.mk, which project.mk includes before this file.
 OWNER ?= $(shell git remote get-url origin 2>/dev/null | sed -n 's|.*github\.com[:/]\([^/]*\)/.*|\1|p' | tr 'A-Z' 'a-z')
 IMAGE ?= ghcr.io/$(OWNER)/$(NAME)
-CI_IMAGE ?= localhost/$(NAME):ci
+LOCAL_IMAGE ?= localhost/$(NAME):local
+# The version of the local build: the newest v tag, without the v, else the
+# short commit, with -dirty for a changed tree. 0.0.0-local without Git.
+LOCAL_VERSION ?= $(or $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null | sed 's/^v//'),0.0.0-local)
 CONTAINERFILE ?= Containerfile
 IMAGE_BUILD_ARGS ?=
 SMOKE_ARGS ?=
@@ -105,6 +131,7 @@ RUN_ARGS ?=
 RUN_PREPARE ?= true
 RUN_INTERACTIVE ?=
 RUN_IMAGE ?=
+INSTALL_LAUNCHER ?=
 RUN_BIND ?= 127.0.0.1
 POD ?= $(NAME)-pod
 POD_MEMBERS_CMD ?=
@@ -116,7 +143,7 @@ POD_MEMBER_PREPARE ?= true
 define SMOKE_HTTP_CMD
 name=$(NAME)-smoke; \
 podman rm -f "$$name" >/dev/null 2>&1 || true; \
-podman run -d --name "$$name" -e PORT=$(PORT) $(SMOKE_RUN_ARGS) "$(CI_IMAGE)" >/dev/null; \
+podman run -d --name "$$name" -e PORT=$(PORT) $(SMOKE_RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
 ok=0; i=0; \
 while [ "$$i" -lt 30 ]; do \
   if podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
@@ -142,12 +169,12 @@ printf '%s\n' "$$members" | while read -r name image; do \
   printf '%s\n' "pod: $$name started from $$image"; \
 done
 endef
-SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm "$(CI_IMAGE)" $(SMOKE_ARGS))
+SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm "$(LOCAL_IMAGE)" $(SMOKE_ARGS))
 IMAGE_CONTEXT ?= .
 IMAGE_PREPARE ?= true
 PLATFORMS ?= linux/amd64,linux/arm64
 MULTIARCH_PACKAGES ?= qemu-user-static binfmt-support
-PUBLISH_PREPARE ?= if ! podman image inspect "$(CI_IMAGE)" >/dev/null 2>&1; then \
+PUBLISH_PREPARE ?= if ! podman image inspect "$(LOCAL_IMAGE)" >/dev/null 2>&1; then \
 	  test -f "build/image/$(NAME)-image.tar"; \
 	  podman load -i "build/image/$(NAME)-image.tar"; \
 	fi
@@ -165,7 +192,7 @@ image: ## Build the image
 		--label org.opencontainers.image.source="https://github.com/$(PACKAGE)" \
 		--label org.opencontainers.image.revision="$(or $(GITHUB_SHA),local)" \
 		--label org.opencontainers.image.version="$(or $(GITHUB_RUN_NUMBER),local)" \
-		-t "$(IMAGE)" -t "$(CI_IMAGE)" "$(IMAGE_CONTEXT)"
+		-t "$(LOCAL_IMAGE)" -t "localhost/$(NAME):$(LOCAL_VERSION)" "$(IMAGE_CONTEXT)"
 
 image-ci: ## Build the image, run the smoke check, save the image tar
 	@set -eu; \
@@ -173,8 +200,8 @@ image-ci: ## Build the image, run the smoke check, save the image tar
 	$(SMOKE_CMD); \
 	mkdir -p build/image build/summaries; \
 	rm -f "build/image/$(NAME)-image.tar"; \
-	podman save -o "build/image/$(NAME)-image.tar" "$(CI_IMAGE)"; \
-	printf '# build\n\nImage %s saved.\n' "$(CI_IMAGE)" > build/summaries/build.md
+	podman save -o "build/image/$(NAME)-image.tar" "$(LOCAL_IMAGE)"; \
+	printf '# build\n\nImage %s saved.\n' "$(LOCAL_IMAGE)" > build/summaries/build.md
 
 publish-container: ## Match CI: push the version, and latest on the default branch
 	@$(call SDLC_LOG,publish-container,_publish-container)
@@ -231,7 +258,7 @@ _publish-container:
 	tags=$$($(THIS_MAKE) -s --no-print-directory publish-tags); \
 	for tag in $$tags; do \
 	  if [ -n "$$platforms" ]; then podman manifest push --all "$$manifest" "$(IMAGE):$$tag"; \
-	  else podman tag "$(CI_IMAGE)" "$(IMAGE):$$tag"; podman push "$(IMAGE):$$tag"; fi; \
+	  else podman tag "$(LOCAL_IMAGE)" "$(IMAGE):$$tag"; podman push "$(IMAGE):$$tag"; fi; \
 	done; \
 	shown=$$(printf '%s\n' "$$tags" | sed 's/^/- /'); \
 	printf '# publish-container\n\nStatus: pushed\nImage: %s\nPlatforms: %s\nTags:\n%s\n' "$(IMAGE)" "$${platforms:-native}" "$$shown" > build/summaries/publish-container.md
@@ -248,13 +275,13 @@ run: check-host-port image ## Run the image in the pod POD on https://127.0.0.1:
 	$(RUN_PREPARE); \
 	if [ -n "$(RUN_INTERACTIVE)" ]; then \
 	  podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
-	  podman run --rm -it --name "$(NAME)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" -e PORT=$(PORT) $(RUN_ARGS) "$(IMAGE)" $(ARGS); \
+	  podman run --rm -it --name "$(NAME)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" $(ARGS); \
 	  exit 0; \
 	fi; \
 	podman pod rm -f "$(POD)" >/dev/null 2>&1 || true; \
 	podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
 	podman pod create --name "$(POD)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" >/dev/null; \
-	podman run -d --pod "$(POD)" --name "$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(IMAGE)" $(ARGS) >/dev/null; \
+	podman run -d --pod "$(POD)" --name "$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" $(ARGS) >/dev/null; \
 	$(if $(strip $(POD_MEMBERS_CMD)),$(POD_START_MEMBERS); ) \
 	printf '%s\n' "$(NAME) at https://$(RUN_BIND):$(HOST_PORT)"
 
@@ -267,6 +294,42 @@ check-host-port:
 	@set -eu; \
 	case "$(HOST_PORT)" in ''|*[!0-9]*) printf '%s\n' "run: HOST_PORT '$(HOST_PORT)' is not a number." >&2; exit 1 ;; esac; \
 	if [ "$(HOST_PORT)" -le 1024 ]; then printf '%s\n' "run: HOST_PORT $(HOST_PORT) must be above 1024, so no root privileges are needed." >&2; exit 1; fi
+
+endif
+
+# install and uninstall exist when the project sets INSTALL_LAUNCHER = 1
+# before the include. The launcher is a POSIX sh script that runs the
+# image, so a project with no native install is usable after make image.
+# LAUNCH_ARGS reaches the recipe through the environment, so it needs no
+# quoting. It holds no newline.
+ifeq ($(INSTALL_LAUNCHER),1)
+
+PREFIX ?= $(HOME)/.local
+LAUNCH_ARGS ?=
+export LAUNCH_ARGS
+LAUNCHER_TEMPLATE ?= $(dir $(lastword $(MAKEFILE_LIST)))templates/launcher.sh
+LAUNCHER_FILE = $(DESTDIR)$(PREFIX)/bin/$(NAME)
+LAUNCHER_IMAGE_VAR = $(shell printf '%s' '$(NAME)' | tr 'a-z-' 'A-Z_')_IMAGE
+
+.PHONY: install uninstall
+
+# help-group: Delivery
+install: ## Write the launcher PREFIX/bin/NAME that runs the image
+	@set -eu; \
+	mkdir -p "$(dir $(LAUNCHER_FILE))"; \
+	sed -e 's|@NAME@|$(NAME)|g' -e 's|@LOCAL_IMAGE@|$(LOCAL_IMAGE)|g' \
+	  -e 's|@IMAGE@|$(IMAGE)|g' -e 's|@IMAGE_VAR@|$(LAUNCHER_IMAGE_VAR)|g' \
+	  -e 's|@PORT@|$(PORT)|g' -e 's|@HOST_PORT@|$(HOST_PORT)|g' \
+	  "$(LAUNCHER_TEMPLATE)" \
+	  | awk '{ i = index($$0, "@LAUNCH_ARGS@"); if (i) $$0 = substr($$0, 1, i - 1) ENVIRON["LAUNCH_ARGS"] substr($$0, i + 13); print }' \
+	  > "$(LAUNCHER_FILE).tmp"; \
+	chmod 755 "$(LAUNCHER_FILE).tmp"; \
+	mv "$(LAUNCHER_FILE).tmp" "$(LAUNCHER_FILE)"; \
+	printf '%s\n' "install: $(LAUNCHER_FILE)"
+
+uninstall: ## Remove the launcher that install wrote
+	@rm -f "$(LAUNCHER_FILE)"
+	@printf '%s\n' "uninstall: $(LAUNCHER_FILE)"
 
 endif
 

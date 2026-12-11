@@ -53,6 +53,7 @@ PROJECT_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 include $(PROJECT_MK_DIR)help.mk
 include $(PROJECT_MK_DIR)podman-python.mk
 include $(PROJECT_MK_DIR)tools.mk
+include $(PROJECT_MK_DIR)tool-image.mk
 include $(PROJECT_MK_DIR)doctor.mk
 include $(PROJECT_MK_DIR)deps-token.mk
 include $(PROJECT_MK_DIR)skills.mk
