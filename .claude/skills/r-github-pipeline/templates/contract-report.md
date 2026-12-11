@@ -59,4 +59,3 @@ Setup mode leaves these recipes and these values.
 | `docs` | | |
 | `login` | | |
 | `publish-container` | | |
-| `publish-github` | | |

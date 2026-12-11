@@ -6,6 +6,10 @@
 # targets of r-project-setup, so setup, build, test, format, lint, and
 # coverage keep working from the command variables.
 #
+# Delivery is the container image. The Containerfile compiles nothing.
+# make build writes the tested output to build/dist, and IMAGE_PREPARE
+# copies it into build/image-context.
+#
 # 1. OWNER and NAME come from `git remote get-url origin`:
 #    github.com/<owner>/<name>. Set them here only to override. A project
 #    with no remote yet, or a remote on another host, sets both. The
@@ -32,16 +36,56 @@ PUBLISH_IMAGE = 1
 SDLC_JOBS = setup build test publish-container
 SDLC_CI = setup build editorconfig format lint test integration coverage report
 
-# language: the build argument the Containerfile reads.
+# language: the build argument the Containerfile reads. The Go and Gradle
+# Containerfiles need none for a compiler, because they compile nothing.
 # IMAGE_BUILD_ARGS = --build-arg PYTHON_IMAGE=$(PYTHON_IMAGE)
-# IMAGE_BUILD_ARGS = --build-arg GO_IMAGE=$(GO_IMAGE)
 # language: one harmless argument for the smoke run, when the image
 # starts a program that does not exit by itself.
 # SMOKE_ARGS = --help
 # language: make build ends with the image. BUILD_CMD stays as the
 # language skill set it, and this line adds the image. The Node block
-# and the JAR block below replace BUILD_CMD, so delete this line there.
+# and the Gradle JAR block below replace BUILD_CMD, so delete this line
+# there.
 BUILD_CMD += && $(MAKE) --no-print-directory image-ci
+
+# Image from the tested build output: keep for every language. The
+# Containerfile compiles nothing. make build writes the tested output to
+# build/dist. IMAGE_PREPARE copies build/dist into build/image-context
+# as dist/, together with the Containerfile. make image and
+# publish-container build the image from that context. The image holds
+# the output that the tests ran against, never a second compile of the
+# source.
+CONTAINERFILE = build/image-context/Containerfile
+IMAGE_CONTEXT = build/image-context
+IMAGE_PREPARE = rm -rf build/image-context; \
+	mkdir -p build/image-context; \
+	cp Containerfile build/image-context/; \
+	cp -R build/dist build/image-context/dist
+PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
+# language: the BUILD_CMD that writes build/dist. Keep the example of
+# the language, put it in place of the BUILD_CMD += line above, and end
+# it with the line that calls image-ci.
+#
+# Go: one static binary for each architecture of PLATFORMS, in
+# build/dist/linux-<arch>/app. Change cmd/NAME to the main package.
+# BUILD_CMD = set -eu; \
+#	rm -rf build/dist; \
+#	for arch in $$(printf '%s' "$(PLATFORMS)" | tr ',' ' ' | sed 's|linux/||g'); do \
+#	  mkdir -p build/dist/linux-$$arch; \
+#	  GOOS=linux GOARCH=$$arch CGO_ENABLED=0 $(GO) build -trimpath -ldflags="-s -w" \
+#	    -o build/dist/linux-$$arch/app ./cmd/NAME; \
+#	done; \
+#	$(THIS_MAKE) --no-print-directory image-ci
+#
+# Python: the wheel of the project, in build/dist.
+# BUILD_CMD = set -eu; \
+#	rm -rf build/dist; \
+#	mkdir -p build/dist; \
+#	$(PYTHON) pip wheel --no-deps -w build/dist .; \
+#	$(THIS_MAKE) --no-print-directory image-ci
+#
+# Node: see the Node block below. It copies dist/ to build/dist.
+# Gradle: see the Gradle JAR block below.
 
 # Node: keep for a web app on r-node. Delete the BUILD_CMD += line above
 # and keep this block after the commands of the language template.
@@ -74,15 +118,26 @@ NODE_DEPS = if [ ! -d node_modules ]; then tar -xf build/deps/node_modules.tar; 
 SETUP_CMD += && mkdir -p build/deps build/summaries \
 	&& tar -cf build/deps/node_modules.tar node_modules \
 	&& printf '\# setup\n\nNode %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md
+# The Containerfile of the web app copies dist/, package.json, and
+# package-lock.json, and compiles nothing. make build copies the output
+# of npm run build to build/dist. IMAGE_PREPARE copies it into the
+# context as dist/, and adds the two package files.
+IMAGE_PREPARE += ; \
+	cp package.json package-lock.json build/image-context/
 BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) npm run build; \
+	rm -rf build/dist; \
+	mkdir -p build/dist; \
+	cp -R dist/. build/dist/; \
 	$(THIS_MAKE) --no-print-directory image-ci
 # End of Node.
 
-# JAR: keep for a project on r-jvm that builds the image from the tested
-# JAR. Delete the BUILD_CMD += line above. make image copies the JAR from
-# build/dist, and no Gradle runs in the image.
+# Gradle JAR: keep for a project on r-jvm. It follows the rule of the
+# block "Image from the tested build output": make build writes the
+# tested JAR to build/dist, and IMAGE_PREPARE copies it to app.jar in
+# build/image-context. No Gradle runs in the image. Delete the
+# BUILD_CMD += line above.
 JRE_IMAGE ?= docker.io/library/eclipse-temurin:25-jre
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
 BUILD_CMD = set -eu; \
@@ -92,26 +147,13 @@ BUILD_CMD = set -eu; \
 	mkdir -p build/dist build/summaries; \
 	cp "$$jars" build/dist/$(NAME).jar; \
 	printf '\# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
-CONTAINERFILE = build/image-context/Containerfile
-IMAGE_CONTEXT = build/image-context
 IMAGE_BUILD_ARGS = --build-arg JRE_IMAGE=$(JRE_IMAGE)
 IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
 	rm -rf build/image-context; \
 	mkdir -p build/image-context; \
 	cp build/dist/$(NAME).jar build/image-context/app.jar; \
 	cp Containerfile build/image-context/Containerfile
-PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
-# End of JAR.
-
-# Release: keep when the project publishes a GitHub release with one
-# file as asset. RELEASE_FILE is the built file, and RELEASE_ASSET is
-# its name in the release. $$version is MAJOR.MINOR.PATCH-run. The
-# tested JAR of the JAR block is the default.
-SDLC_JOBS += publish-github
-RELEASE_FILE ?= build/dist/$(NAME).jar
-RELEASE_ASSET ?= build/dist/$(NAME)-$$version.jar
-RELEASE_TITLE ?= $(NAME)
-# End of Release.
+# End of Gradle JAR.
 
 # ---- Part 2: after the includes of sdlc.mk and the language file ----
 # A target stands after the includes, because the first target of the
@@ -123,26 +165,3 @@ RELEASE_TITLE ?= $(NAME)
 clean: ## Remove build/, dist/, and node_modules/
 	rm -rf build dist node_modules
 # End of Node.
-
-# Release: keep with the Release block of Part 1.
-.PHONY: publish-github
-
-publish-github: ## Match CI: release MAJOR.MINOR.PATCH-run with the tested file
-	@$(call SDLC_LOG,publish-github,_publish-github)
-
-_publish-github:
-	@set -eu; \
-	test -f $(RELEASE_FILE); \
-	version=$$($(THIS_MAKE) -s --no-print-directory version); \
-	asset=$(RELEASE_ASSET); \
-	cp $(RELEASE_FILE) "$$asset"; \
-	$(THIS_MAKE) --no-print-directory gh-image; \
-	if $(GH) release view "$$version" -R "$(PACKAGE)" >/dev/null 2>&1; then \
-	  $(GH) release upload "$$version" "$$asset" -R "$(PACKAGE)" --clobber; \
-	else \
-	  $(GH) release create "$$version" "$$asset" -R "$(PACKAGE)" --title "$$version" \
-	    --notes "$(RELEASE_TITLE) $$version." --target "$$(git rev-parse HEAD)"; \
-	fi; \
-	mkdir -p build/summaries; \
-	printf '\# publish-github\n\nStatus: released\nRelease: %s\n' "$$version" > build/summaries/publish-github.md
-# End of Release.

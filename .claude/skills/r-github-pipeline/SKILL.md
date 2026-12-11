@@ -37,13 +37,14 @@ This skill owns the GitHub delivery contract and `sdlc.mk`, the makefile that im
 3. Read which target `.DEFAULT_GOAL` names in the `Makefile` and in the makefile that it includes. Run `git describe --tags --abbrev=0 --match 'v[0-9]*'` to read the tag that `make version` accepts.
 </steps>
 <rules>
-- Do not run `make publish-container`, `make publish-github`, or a cleanup target.
+- Do not run `make publish-container` or a cleanup target.
 - This report is the contract report. `make report` writes a different report, `build/report/index.md`, for one pipeline run.
 </rules>
 </mode>
 
 <rules>
-- Each job id of the workflow is a Make target. `setup`, `build`, `test`, and `docs` come from the `r-project-setup` contract. `publish-container`, `publish-github`, and `report` come from this skill. The job `skills-update` runs the target `skills-update-ci` of this skill, and a schedule starts it. `login` is a target that the publish job runs, not a job.
+- Delivery is the container image. The collection has no GitHub release job. The Containerfile compiles nothing: `make build` writes the tested output to `build/dist`, `IMAGE_PREPARE` copies it into `IMAGE_CONTEXT`, and `publish-container` builds the image for `PLATFORMS` from that context. [R-202](../../../apm_modules/rbe/ralfskills/docs/requirements/github-pipeline.md#r-202) holds the rule.
+- Each job id of the workflow is a Make target. `setup`, `build`, `test`, and `docs` come from the `r-project-setup` contract. `publish-container` and `report` come from this skill. The job `skills-update` runs the target `skills-update-ci` of this skill, and a schedule starts it. `login` is a target that the publish job runs, not a job.
 - The project Makefile includes the installed `sdlc.mk` before any target. Do not copy `sdlc.mk` to the repository root, and do not edit a file of this skill.
 - The workflow is one file, `.github/workflows/ci.yml`, named `CI`. A step is `actions/checkout`, an artifact upload or download, or `run: make <target>`. A project with `client/package.json` also has `publish-client.yml`. It publishes the client package, not the image, and `ci.yml` does not call it. It runs only on a tag or `workflow_dispatch`, which a human starts, and the package is small, so it needs no `AUTO_PUBLISH`.
 - By default only a human publishes a large artifact, such as a container image, to a registry, with `workflow_dispatch`. This keeps the project inside the GitHub quotas for storage, artifacts, and minutes. A project opts in to a publish on every push to the default branch with the repository variable `AUTO_PUBLISH` set to `true`. `publish-*` needs `build` and `test`. A tag push publishes nothing, and `make ci` publishes nothing.

@@ -15,10 +15,12 @@
 # the same way, in any language: setup builds it and saves its tar, and
 # build and test load that tar. Those steps are plain steps, outside the
 # optional blocks.
-# A Gradle project that publishes a GitHub release with the
-# JAR keeps the Release blocks, and the JAR blocks if the image is built
-# from the tested JAR. With the JAR blocks deleted, build hands the image
-# tar to publish-container.
+# The image holds the tested build output, not a second build of the
+# source. A project whose make build writes that output to build/dist, such
+# as a JAR or a binary for each platform, keeps the JAR blocks: build
+# uploads build/dist, and publish-container builds the image from it. With
+# the JAR blocks deleted, build hands the image tar to publish-container.
+# There is no release job: delivery is the container image.
 # A repository that renders docs keeps the Docs blocks: the docs job runs
 # `make docs` beside build and test and uploads build/docs. Without them
 # there is no docs job.
@@ -46,9 +48,6 @@
 # checkout, an artifact upload or download, a Gradle cache restore or
 # save, or make. The language runs
 # inside the targets, in Podman. Replace OWNER and NAME.
-# The name publish-github stays in the contains() lists of build and
-# test. Without the Release blocks no job has that name, so the name
-# never matches.
 
 name: CI
 
@@ -71,9 +70,6 @@ on:
           - docs
           # End of Docs.
           - publish-container
-          # Release: keep when the project publishes a GitHub release.
-          - publish-github
-          # End of Release.
           - report
           - skills-update
 
@@ -195,7 +191,7 @@ jobs:
 
   build:
     needs: setup
-    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["build","publish-container","publish-github","report"]'), inputs.job)
+    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["build","publish-container","report"]'), inputs.job)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -238,8 +234,8 @@ jobs:
           compression-level: 0
           retention-days: 1
       # End of Image.
-      # JAR: keep when publish builds the image from the tested JAR.
-      # Delete it when the Image block stays.
+      # JAR: keep when publish builds the image from the tested build
+      # output in build/dist. Delete it when the Image block stays.
       - uses: actions/upload-artifact@v7
         with:
           name: jar
@@ -259,7 +255,7 @@ jobs:
 
   test:
     needs: setup
-    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["test","publish-container","publish-github","report"]'), inputs.job)
+    if: (github.event_name == 'push' && needs.setup.outputs.board-only != 'true') || contains(fromJSON('["test","publish-container","report"]'), inputs.job)
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -393,42 +389,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  # Release: keep when the project publishes a GitHub release. It needs
-  # the JAR block of the build job, or another file in build/dist.
-  publish-github:
-    needs: [build, test]
-    if: >-
-      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.AUTO_PUBLISH == 'true') ||
-      inputs.job == 'publish-github'
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-      - uses: actions/download-artifact@v8
-        with:
-          name: jar
-          path: build/dist
-      - run: make publish-github
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
-      - run: make cleanup-github-releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: report-publish-github
-          path: |
-            build/logs
-            build/summaries
-          if-no-files-found: ignore
-          retention-days: 1
-  # End of Release.
 
   # The nightly update of the skills. It needs no other job, and report
   # does not wait for it. make skills-update-ci reads the pull requests
@@ -462,9 +422,6 @@ jobs:
       - docs
       # End of Docs.
       - publish-container
-      # Release: keep when the project publishes a GitHub release.
-      - publish-github
-      # End of Release.
     if: ${{ !cancelled() && github.event_name != 'schedule' && inputs.job != 'skills-update' }}
     runs-on: ubuntu-26.04
     steps:
@@ -484,9 +441,6 @@ jobs:
           JOB_RESULT_DOCS: ${{ needs.docs.result }}
           # End of Docs.
           JOB_RESULT_PUBLISH_CONTAINER: ${{ needs.publish-container.result }}
-          # Release: keep when the project publishes a GitHub release.
-          JOB_RESULT_PUBLISH_GITHUB: ${{ needs.publish-github.result }}
-          # End of Release.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
