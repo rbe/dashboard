@@ -31,7 +31,7 @@ COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
 COPY server ./server
 COPY shared ./shared
-COPY data/dashboard.example.md ./data/dashboard.example.md
+COPY examples ./examples
 
 RUN npm run build
 
@@ -45,7 +45,6 @@ COPY server/cli.mjs server/server.mjs server/dashboard-api.mjs server/subsystem.
 # GET /health reads the version from package.json.
 COPY package.json ./package.json
 COPY shared/openapi.json shared/validate.mjs ./shared/
-COPY data/dashboard.example.md ./data/dashboard.example.md
 
 # Root inside the container is the invoking user under rootless Podman,
 # so the mounted board file stays owned by that user.

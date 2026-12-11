@@ -126,13 +126,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_BEFORE: ${{ github.event.before }}
         run: make ci-scope
+      - name: Name the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
       - name: Restore the tool image
         if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
         id: tool-image
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TOOL_IMAGE_TAR }}
-          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       # Gradle: keep for a Gradle project. setup fills the Gradle cache.
       - name: Restore the Gradle cache
         if: steps.scope.outputs.board-only != 'true'
@@ -201,12 +205,16 @@ jobs:
           name: deps
           path: build/deps
       # End of Deps.
+      - name: Name the tool image
+        if: hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
       - name: Restore the tool image
         if: hashFiles('tools/Containerfile') != ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TOOL_IMAGE_TAR }}
-          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       # Gradle: keep for a Gradle project.
       - name: Restore the Gradle cache
         uses: actions/cache/restore@v6
@@ -263,12 +271,16 @@ jobs:
           name: deps
           path: build/deps
       # End of Deps.
+      - name: Name the tool image
+        if: hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
       - name: Restore the tool image
         if: hashFiles('tools/Containerfile') != ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TOOL_IMAGE_TAR }}
-          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       # Gradle: keep for a Gradle project.
       - name: Restore the Gradle cache
         uses: actions/cache/restore@v6

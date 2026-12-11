@@ -20,6 +20,7 @@ Any extra "key: value" line becomes a grouping field.
 # Development
 
 ## TeamCity
+
 id: teamcity
 summary: Build server for the main projects
 task: Operate
@@ -31,6 +32,7 @@ env: prod
 - [Docs](https://www.jetbrains.com/help/teamcity/getting-started.html) role=docs
 
 ## SonarQube
+
 id: sonar
 summary: Code quality
 task: Review
@@ -42,6 +44,7 @@ env: prod
 # Mail
 
 ## Webmail
+
 id: webmail
 summary: Read and send mail
 task: Communicate
@@ -52,6 +55,7 @@ tags: mail
 # Reise
 
 ## Bahn
+
 id: bahn
 summary: Tickets and schedules
 task: Book

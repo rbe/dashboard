@@ -30,7 +30,6 @@ PACKAGE ?= $(OWNER)/$(NAME)
 KEEP_VERSIONS ?= 2
 NODE_VERSION ?= 24
 NODE_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm-slim
-CI_IMAGE ?= localhost/$(NAME):ci
 
 HELP_LEAD ?= Podman is the only container engine, on a laptop and in CI. Node $(NODE_VERSION) stays in the image. npm start is the Vite dev server on http://127.0.0.1:$(DEV_PORT). The data file is ./$(DATA_FILE).
 
@@ -99,6 +98,10 @@ SMOKE_PATH = $(API_PATH)
 RUN_IMAGE = 1
 RUN_PREPARE = mkdir -p data
 RUN_ARGS = -e $(DATA_ENV)=/app/$(DATA_FILE) -v "$(CURDIR)/data:/app/data:Z"
+# make install writes a launcher that runs the image. The launcher keeps the
+# board in ~/.local/share/dashboard, and creates that directory first.
+INSTALL_LAUNCHER = 1
+LAUNCH_ARGS = -e $(DATA_ENV)=/app/$(DATA_FILE) -v "$$(d="$${XDG_DATA_HOME:-$$HOME/.local/share}/$(NAME)"; mkdir -p "$$d"; printf '%s' "$$d"):/app/data:Z"
 
 include .claude/skills/r-github-pipeline/sdlc.mk
 include .claude/skills/r-node/node.mk

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import sampleMarkdown from '../data/dashboard.example.md?raw'
+import sampleMarkdown from '../examples/dashboard.example.md?raw'
 import { loadDashboard, saveDashboard } from './api'
 import { groupLabel, SystemCard, SystemFold, SystemRow } from './board'
 import { Editor } from './Editor'

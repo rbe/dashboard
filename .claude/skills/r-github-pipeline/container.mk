@@ -110,6 +110,10 @@
 ifndef CONTAINER_MK
 CONTAINER_MK := 1
 
+# The directory of this file, read now: a later include changes
+# MAKEFILE_LIST, so a recipe cannot find it.
+CONTAINER_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+
 # NAME comes from tools.mk, which project.mk includes before this file.
 OWNER ?= $(shell git remote get-url origin 2>/dev/null | sed -n 's|.*github\.com[:/]\([^/]*\)/.*|\1|p' | tr 'A-Z' 'a-z')
 IMAGE ?= ghcr.io/$(OWNER)/$(NAME)
@@ -305,9 +309,10 @@ endif
 ifeq ($(INSTALL_LAUNCHER),1)
 
 PREFIX ?= $(HOME)/.local
+DESTDIR ?=
 LAUNCH_ARGS ?=
 export LAUNCH_ARGS
-LAUNCHER_TEMPLATE ?= $(dir $(lastword $(MAKEFILE_LIST)))templates/launcher.sh
+LAUNCHER_TEMPLATE ?= $(CONTAINER_MK_DIR)templates/launcher.sh
 LAUNCHER_FILE = $(DESTDIR)$(PREFIX)/bin/$(NAME)
 LAUNCHER_IMAGE_VAR = $(shell printf '%s' '$(NAME)' | tr 'a-z-' 'A-Z_')_IMAGE
 
@@ -316,6 +321,7 @@ LAUNCHER_IMAGE_VAR = $(shell printf '%s' '$(NAME)' | tr 'a-z-' 'A-Z_')_IMAGE
 # help-group: Delivery
 install: ## Write the launcher PREFIX/bin/NAME that runs the image
 	@set -eu; \
+	if [ ! -f "$(LAUNCHER_TEMPLATE)" ]; then printf '%s\n' "install: the template $(LAUNCHER_TEMPLATE) is missing." >&2; exit 1; fi; \
 	mkdir -p "$(dir $(LAUNCHER_FILE))"; \
 	sed -e 's|@NAME@|$(NAME)|g' -e 's|@LOCAL_IMAGE@|$(LOCAL_IMAGE)|g' \
 	  -e 's|@IMAGE@|$(IMAGE)|g' -e 's|@IMAGE_VAR@|$(LAUNCHER_IMAGE_VAR)|g' \

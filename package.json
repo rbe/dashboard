@@ -16,7 +16,7 @@
     "shared/openapi.json",
     "shared/validate.mjs",
     "dist",
-    "data/dashboard.example.md",
+    "examples/dashboard.example.md",
     "src",
     "!src/**/*.test.*"
   ],

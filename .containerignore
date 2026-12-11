@@ -14,7 +14,5 @@ release
 .env
 .env.*
 .DS_Store
-data/dashboard.md
-data/*.tmp
-data/tls
+data/
 *.tar

@@ -1,6 +1,6 @@
 // id: ADR-0001
 import { describe, expect, it } from 'vitest'
-import sample from '../data/dashboard.example.md?raw'
+import sample from '../examples/dashboard.example.md?raw'
 import { parseDashboard, sanitizeHref, serializeDashboard } from './markdown'
 
 describe('markdown dashboard', () => {
