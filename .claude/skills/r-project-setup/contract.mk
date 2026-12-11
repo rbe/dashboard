@@ -38,6 +38,10 @@ DOCS_OPTIONS ?=
 
 .PHONY: setup build test project-report editorconfig format format-fix lint integration coverage gates gates-check git-hooks
 
+# Each target of the contract that runs a project tool first runs
+# $(TOOL_IMAGE_ENSURE) of tool-image.mk, which builds the tool image of the
+# project when tools/Containerfile exists and does nothing otherwise.
+#
 # The project stub. doctor.mk makes doctor the first prerequisite of
 # setup. setup installs no tool on the host: every tool is a Podman
 # image behind a target.
@@ -47,6 +51,7 @@ ifeq ($(strip $(value SETUP_CMD)),)
 	@printf '%s\n' "setup: stub. Set SETUP_CMD before the include. Resolve this project's dependencies." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(SETUP_CMD)
 endif
 
@@ -56,6 +61,7 @@ ifeq ($(strip $(value BUILD_CMD)),)
 	@printf '%s\n' "build: stub. Set BUILD_CMD before the include. Produce this project's artifact." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(BUILD_CMD)
 endif
 
@@ -66,6 +72,7 @@ ifeq ($(strip $(value TEST_CMD)),)
 	@printf '%s\n' "test: stub. Set TEST_CMD before the include. Run this project's unit tests." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(TEST_CMD)
 endif
 
@@ -77,6 +84,7 @@ ifeq ($(strip $(value FORMAT_CMD)),)
 	@printf '%s\n' "format: stub. Set FORMAT_CMD before the include. One existing formatter." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(FORMAT_CMD)
 endif
 
@@ -86,6 +94,7 @@ ifeq ($(strip $(value FORMAT_FIX_CMD)),)
 	@printf '%s\n' "format-fix: stub. Set FORMAT_FIX_CMD before the include. The formatter of format, in write mode." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(FORMAT_FIX_CMD)
 endif
 
@@ -94,6 +103,7 @@ ifeq ($(strip $(value LINT_CMD)),)
 	@printf '%s\n' "lint: stub. Set LINT_CMD before the include. One existing linter." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(LINT_CMD)
 endif
 
@@ -102,6 +112,7 @@ ifeq ($(strip $(value INTEGRATION_CMD)),)
 	@printf '%s\n' "integration: stub. Set INTEGRATION_CMD before the include. One integration entry." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	$(INTEGRATION_CMD)
 endif
 
@@ -112,6 +123,7 @@ ifeq ($(strip $(value COVERAGE_CMD)),)
 	@printf '%s\n' "coverage: stub. Set COVERAGE_CMD before the include. Write build/coverage/diff.md for the lines this change touched." >&2
 	@exit 1
 else
+	@$(TOOL_IMAGE_ENSURE)
 	mkdir -p build/coverage
 	rm -f build/coverage/diff.md
 	$(CHANGE_DIFF)

@@ -11,9 +11,10 @@
 # Deps blocks: setup uploads that directory as the artifact deps, and
 # the jobs after it download it. A Gradle project keeps the Gradle
 # blocks: setup restores and saves the Gradle cache, and build and test
-# only restore it. A project with gradle/Containerfile gets its Gradle
-# tool image the same way: setup builds it and saves its tar, and build
-# and test load that tar.
+# only restore it. A project with tools/Containerfile gets its tool image
+# the same way, in any language: setup builds it and saves its tar, and
+# build and test load that tar. Those steps are plain steps, outside the
+# optional blocks.
 # A Gradle project that publishes a GitHub release with the
 # JAR keeps the Release blocks, and the JAR blocks if the image is built
 # from the tested JAR. With the JAR blocks deleted, build hands the image
@@ -89,6 +90,11 @@ env:
   # Node: keep for a Node project.
   NODE_VERSION: "24"
   # End of Node.
+  # The tar of the tool image. A project with tools/Containerfile gets the
+  # image from the Actions cache: tool-image.mk loads this file when it
+  # exists and saves the image there after a build. Without that
+  # Containerfile nothing reads it.
+  TOOL_IMAGE_TAR: /home/runner/.cache/ralfskills/tool-image.tar
 
 jobs:
   setup:
@@ -113,12 +119,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_BEFORE: ${{ github.event.before }}
         run: make ci-scope
+      - name: Restore the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
+        id: tool-image
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
       # DEPS_TOKEN reads private git dependencies (r-project-setup). An
       # absent repository secret is empty and changes nothing.
       - if: steps.scope.outputs.board-only != 'true'
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
         run: make setup
+      # make setup builds the tool image and writes TOOL_IMAGE_TAR. A cache
+      # that missed is saved once, so build and test only load it.
+      - name: Save the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != '' && steps.tool-image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: ${{ steps.tool-image.outputs.cache-primary-key }}
       # Deps: keep when make setup packs the dependencies into
       # build/deps/, for example Node or Python.
       - uses: actions/upload-artifact@v7
@@ -151,6 +172,12 @@ jobs:
           name: deps
           path: build/deps
       # End of Deps.
+      - name: Restore the tool image
+        if: hashFiles('tools/Containerfile') != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
       - run: make build
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
@@ -188,6 +215,12 @@ jobs:
           name: deps
           path: build/deps
       # End of Deps.
+      - name: Restore the tool image
+        if: hashFiles('tools/Containerfile') != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TOOL_IMAGE_TAR }}
+          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
       - run: make editorconfig
       - run: make format
       - run: make lint

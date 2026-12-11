@@ -2035,19 +2035,19 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             "r-jvm": ROOT / "skills" / "r-jvm" / "templates" / "Makefile.gradle",
         }
         jvm = (ROOT / "skills" / "r-jvm" / "jvm.mk").read_text(encoding="utf-8")
-        self.assertRegex(jvm, r"(?m)^PODMAN_SOCKET \?= ")
-        self.assertRegex(jvm, r"(?m)^podman-socket: ")
+        tools = (ROOT / "skills" / "r-project-setup" / "tools.mk").read_text(
+            encoding="utf-8"
+        )
+        self.assertRegex(tools, r"(?m)^PODMAN_SOCKET \?= ")
+        self.assertRegex(tools, r"(?m)^podman-socket: ")
+        self.assertNotRegex(jvm, r"(?m)^PODMAN_SOCKET")
+        self.assertNotRegex(jvm, r"(?m)^podman-socket: ")
         for owner, path in templates.items():
             text = path.read_text(encoding="utf-8")
             self.assertNotRegex(text, r"(?m)^PODMAN_SOCKET", owner)
             podman = re.search(r"(?m)^GRADLE_PODMAN = (?:.*\\\n)*.*$", text)
             self.assertIsNotNone(podman, owner)
-            for part in (
-                "--network host",
-                "-e CONTAINER_HOST=unix:///run/podman/podman.sock",
-                '-v "$(PODMAN_SOCKET)":/run/podman/podman.sock',
-                "./gradlew",
-            ):
+            for part in ("--network host", "$(PODMAN_SOCKET_ARGS)", "./gradlew"):
                 self.assertIn(part, podman.group(0), f"{owner} {part}")
             self.assertNotRegex(text, r"(?m)^podman-socket: ", owner)
             self.assertNotIn("docker.sock", text, owner)
@@ -2070,7 +2070,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             podman.chmod(0o755)
             makefile = folder / "Makefile"
             makefile.write_text(
-                f"include {ROOT / 'skills' / 'r-jvm' / 'jvm.mk'}\n"
+                f"include {ROOT / 'skills' / 'r-project-setup' / 'tools.mk'}\n"
                 "show-socket:\n\t@echo $(PODMAN_SOCKET)\n",
                 encoding="utf-8",
             )
@@ -2313,7 +2313,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         )
         self.assertIn("runs `build/<name> $(BIN_SMOKE_ARGS)` in the Go image", doc)
         container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
-        self.assertIn('podman run --rm "$(CI_IMAGE)" $(SMOKE_ARGS)', container)
+        self.assertIn('podman run --rm "$(LOCAL_IMAGE)" $(SMOKE_ARGS)', container)
         image = (self.PIPELINE / "templates" / "Makefile.image").read_text(
             encoding="utf-8"
         )
@@ -3143,7 +3143,9 @@ HELP_GROUP_OF = {
     "wrapper": "Tools",
     "jvm-tooling": "Tools",
     "podman-socket": "Tools",
-    "gradle-image": "Tools",
+    "tool-image": "Tools",
+    "install": "Delivery",
+    "uninstall": "Delivery",
 }
 TARGET_WITH_HELP = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*):.*## ")
 
@@ -3429,14 +3431,13 @@ LANGUAGE_FILES = {
         ],
     },
     "r-jvm/jvm.mk": {
-        "targets": ["wrapper", "gradle-image", "jvm-tooling", "podman-socket"],
+        "targets": ["wrapper", "jvm-tooling"],
         "variables": [
             "JDK_IMAGE",
             "GRADLE_VERSION",
             "GRADLE_IMAGE",
             "GRADLE_RUN",
             "GRADLE_RUN_ARGS",
-            "PODMAN_SOCKET",
         ],
     },
 }
@@ -3589,9 +3590,13 @@ class LanguageIncludeFileTest(unittest.TestCase):
             "JDK_IMAGE ?= docker.io/library/eclipse-temurin:25-jdk",
             "GRADLE_VERSION ?= 9.1.0",
             "GRADLE_IMAGE ?= docker.io/library/gradle:$(GRADLE_VERSION)-jdk25",
-            "PODMAN_SOCKET ?= $$(podman info --format '{{.Host.RemoteSocket.Path}}' | sed 's|^unix://||')",
         ):
             self.assertIn("\n" + line + "\n", jvm)
+        tools = self.read("r-project-setup/tools.mk")
+        self.assertIn(
+            "\nPODMAN_SOCKET ?= $$(podman info --format '{{.Host.RemoteSocket.Path}}' | sed 's|^unix://||')\n",
+            tools,
+        )
         node = self.read("r-node/node.mk")
         self.assertIn("\nNODE_VERSION ?= 24\n", node)
         self.assertIn(
@@ -3606,8 +3611,8 @@ class LanguageIncludeFileTest(unittest.TestCase):
         self,
     ):
         """id: R-122"""
-        jvm = self.read("r-jvm/jvm.mk")
-        recipe = jvm.split("\npodman-socket: ## ")[1].split("\n\n")[0]
+        tools = self.read("r-project-setup/tools.mk")
+        recipe = tools.split("\npodman-socket: ## ")[1].split("\n\n")[0]
         for part in (
             "{{.Host.ServiceIsRemote}}",
             "systemctl --user start podman.socket",

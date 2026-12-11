@@ -38,7 +38,7 @@ OPTIONAL_SKILL_TARGETS = {
         "version",
     },
     "r-go": {"go", "go-tooling", "run"},
-    "r-jvm": {"jvm-tooling", "podman-socket", "wrapper"},
+    "r-jvm": {"jvm-tooling", "wrapper"},
     "r-node": {"node-tooling", "npm"},
     "r-python": {"python-tooling"},
     "r-shell": {"shell-tooling"},

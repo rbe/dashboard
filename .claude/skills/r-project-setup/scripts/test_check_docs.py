@@ -200,7 +200,7 @@ class CheckDocsTest(unittest.TestCase):
             "r-python": ("python-tooling",),
             "r-shell": ("shell-tooling",),
             "r-go": ("go", "go-tooling"),
-            "r-jvm": ("wrapper", "jvm-tooling", "podman-socket"),
+            "r-jvm": ("wrapper", "jvm-tooling"),
         }
         found = []
         for path in sorted((ROOT / "skills").glob("r-*/**/*.md")):

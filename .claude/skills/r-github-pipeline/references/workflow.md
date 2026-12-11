@@ -43,6 +43,15 @@ All repositories of one account share the artifact quota, so each upload has a s
 - `retention-days` is 1 for an intermediate artifact, and 14 for `report` and rendered docs.
 - Between jobs, pass the tested JAR or the image tar. Do not upload the workspace, a Gradle home, or a whole `build/` directory.
 
+## Tool image cache
+
+A project with `tools/Containerfile` has a tool image for any language (`tool-image.mk` of `r-project-setup`). The steps are plain steps of `templates/ci.yml`, outside the optional blocks.
+
+- The workflow `env` sets `TOOL_IMAGE_TAR`. `make` loads the image from that file when it exists, and saves the image there after a build.
+- `setup` restores the Actions cache of that tar, `make setup` builds the image on a miss, and `setup` saves the cache. `build` and `test` restore it.
+- Each step runs only when `hashFiles('tools/Containerfile') != ''`. The key is `tool-image-<os>-` and the hash of `tools/Containerfile` and `Makefile`.
+- CI pushes no tool image to a registry.
+
 ## Gradle cache and Maven mirror
 
 A Gradle project keeps the Gradle blocks of `templates/ci.yml`. Without them, each job resolves every dependency again, and Maven Central can answer HTTP 429.
