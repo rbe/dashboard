@@ -1854,11 +1854,10 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", gh_mk)
         self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
-        self.assertEqual(sdlc.count("$(GH) api"), 18)
+        self.assertEqual(sdlc.count("$(GH) api"), 15)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
             "cleanup-container-versions",
-            "cleanup-github-releases",
             "cleanup-actions-artifacts",
         ):
             recipe = sdlc.split("\n" + target + ": ## ")[1].split("\n\n")[0]
@@ -1867,8 +1866,8 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         image = (self.PIPELINE / "templates" / "Makefile.image").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(image.count("$(GH) release"), 3)
-        self.assertEqual(image.count('-R "$(PACKAGE)"'), 3)
+        self.assertNotIn("$(GH) release", image)
+        self.assertNotIn("publish-github", image)
         for name in ("ci.yml",):
             workflow = (self.PIPELINE / "templates" / name).read_text(encoding="utf-8")
             runs = re.findall(r"^\s+(?:- )?run: (.+)$", workflow, re.M)
@@ -2045,13 +2044,19 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         for owner, path in templates.items():
             text = path.read_text(encoding="utf-8")
             self.assertNotRegex(text, r"(?m)^PODMAN_SOCKET", owner)
-            podman = re.search(r"(?m)^GRADLE_PODMAN = (?:.*\\\n)*.*$", text)
-            self.assertIsNotNone(podman, owner)
-            for part in ("--network host", "$(PODMAN_SOCKET_ARGS)", "./gradlew"):
-                self.assertIn(part, podman.group(0), f"{owner} {part}")
+            self.assertNotRegex(text, r"(?m)^GRADLE_PODMAN = ", owner)
             self.assertNotRegex(text, r"(?m)^podman-socket: ", owner)
             self.assertNotIn("docker.sock", text, owner)
             self.assertNotRegex(text, r"(?m)^[^#\n]*\bdocker run\b", owner)
+        podman = re.search(r"(?m)^GRADLE_PODMAN \?= (?:.*\\\n)*.*$", jvm)
+        self.assertIsNotNone(podman)
+        for part in (
+            "podman-socket",
+            "$(GRADLE_PODMAN_NETWORK)",
+            "$(PODMAN_SOCKET_ARGS)",
+            "$(GRADLE_WRAPPER)",
+        ):
+            self.assertIn(part, podman.group(0), part)
         skill = (ROOT / "skills" / "r-jvm" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn(
             "- Gradle runs in a container and reaches Podman through"
@@ -2368,7 +2373,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             " format('refs/heads/{0}', github.event.repository.default_branch)"
             " && vars.AUTO_PUBLISH == 'true') ||"
         )
-        counts = {"ci.yml": 2}
+        counts = {"ci.yml": 1}
         for name, count in counts.items():
             workflow = (self.PIPELINE / "templates" / name).read_text(encoding="utf-8")
             jobs = re.findall(
@@ -2566,14 +2571,6 @@ PACKAGE_VERSIONS = (
     ("14", "2025-01-05T00:00:00Z", "1.2.0-5,latest"),
     ("15", "2025-01-06T00:00:00Z", "sha-abc"),
     ("17", "2024-12-01T00:00:00Z", "1.1.0-9"),
-)
-
-# Columns: id, tag_name, created_at. v1.2.0 is the newest and is no build.
-RELEASES = (
-    ("20", "1.2.0-1", "2025-01-01T00:00:00Z"),
-    ("21", "1.2.0-2", "2025-01-02T00:00:00Z"),
-    ("22", "1.2.0-3", "2025-01-03T00:00:00Z"),
-    ("23", "v1.2.0", "2025-01-10T00:00:00Z"),
 )
 
 
@@ -2936,7 +2933,6 @@ class CleanupRecipeTest(unittest.TestCase):
         """id: R-96"""
         for target, rows, expected in (
             ("cleanup-container-versions", PACKAGE_VERSIONS, ("10", "11", "12", "17")),
-            ("cleanup-github-releases", RELEASES, ("20",)),
         ):
             result, calls, fields = self.run_cleanup(target, rows)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -2946,22 +2942,9 @@ class CleanupRecipeTest(unittest.TestCase):
                 self.assertTrue(
                     any(f"/{ident}" in line for line in removed), (target, ident)
                 )
-            self.assertEqual(
-                len(removed), len(expected) * (2 if "releases" in target else 1)
-            )
+            self.assertEqual(len(removed), len(expected))
             self.assertFalse(any("/13" in line or "/14" in line for line in removed))
             self.assertFalse(any("/23" in line for line in removed))
-
-    def test_a_dry_run_of_the_releases_prints_and_deletes_nothing(self):
-        """id: R-96"""
-        result, calls, fields = self.run_cleanup(
-            "cleanup-github-releases", RELEASES, dry_run="1"
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(fields["status"], "dry-run")
-        self.assertIn("would delete release 1.2.0-1\n", result.stdout)
-        self.assertNotIn("would delete release v1.2.0", result.stdout)
-        self.assertEqual(self.deleted(calls), [])
 
     def test_a_given_tag_decides_the_kept_version_and_names_its_source(self):
         """id: R-96"""
@@ -2979,10 +2962,7 @@ class CleanupRecipeTest(unittest.TestCase):
             bad = {"tag": "1.2.0-99"} if source == "PUBLISHED_TAG" else {}
             if source != "PUBLISHED_TAG":
                 bad["version"] = "1.2.0-99"
-            for target, rows in (
-                ("cleanup-container-versions", PACKAGE_VERSIONS),
-                ("cleanup-github-releases", RELEASES),
-            ):
+            for target, rows in (("cleanup-container-versions", PACKAGE_VERSIONS),):
                 result, calls, fields = self.run_cleanup(target, rows, **bad)
                 self.assertNotEqual(result.returncode, 0, (target, source))
                 self.assertIn(f"from {source} is not exactly one", result.stderr)
@@ -2999,11 +2979,7 @@ class CleanupRecipeTest(unittest.TestCase):
             ("30", "2025-01-01T00:00:00Z", "latest"),
             ("31", "2025-01-02T00:00:00Z", "sha-abc"),
         )
-        for target, rows in (
-            ("cleanup-container-versions", only_fixed),
-            ("cleanup-github-releases", (("40", "v1.0.0", "2025-01-01T00:00:00Z"),)),
-            ("cleanup-github-releases", ()),
-        ):
+        for target, rows in (("cleanup-container-versions", only_fixed),):
             result, calls, fields = self.run_cleanup(target, rows)
             self.assertEqual(result.returncode, 0, (target, result.stderr))
             self.assertEqual(fields["status"], "kept", target)
@@ -3014,10 +2990,7 @@ class CleanupRecipeTest(unittest.TestCase):
         """id: R-96"""
         other = {"GITHUB_REF": "refs/heads/feature", "SDLC_DEFAULT_BRANCH": "main"}
         main = {"GITHUB_REF": "refs/heads/main", "SDLC_DEFAULT_BRANCH": "main"}
-        for target, rows in (
-            ("cleanup-container-versions", PACKAGE_VERSIONS),
-            ("cleanup-github-releases", RELEASES),
-        ):
+        for target, rows in (("cleanup-container-versions", PACKAGE_VERSIONS),):
             result, calls, fields = self.run_cleanup(target, rows, env=other)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(fields["status"], "kept", target)
@@ -3032,7 +3005,7 @@ class CleanupRecipeTest(unittest.TestCase):
         body = text.split("define SDLC_TAG\n")[1].split("\nendef")[0]
         self.assertNotIn("$(THIS_MAKE)", body)
         self.assertNotIn("GITHUB_RUN_NUMBER", body)
-        for target in ("cleanup-container-versions", "cleanup-github-releases"):
+        for target in ("cleanup-container-versions",):
             recipe = text.split("\n" + target + ": ## ")[1].split("\n\n")[0]
             self.assertIn("$(SDLC_TAG)", recipe)
             self.assertNotIn("-s --no-print-directory version", recipe)
@@ -3109,14 +3082,12 @@ HELP_GROUP_OF = {
     "image": "Delivery",
     "image-ci": "Delivery",
     "publish-container": "Delivery",
-    "publish-github": "Delivery",
     "multiarch-host": "Delivery",
     "ci-status": "Delivery",
     "ci-scope": "Delivery",
     "pull-request": "Delivery",
     "pull-request-merge": "Delivery",
     "cleanup-container-versions": "Delivery",
-    "cleanup-github-releases": "Delivery",
     "cleanup-actions-artifacts": "Delivery",
     "help": "Tools",
     "py": "Tools",
@@ -3252,7 +3223,7 @@ class HelpGroupsTest(unittest.TestCase):
                 "Delivery",
                 "version check-tag publish-tags report image image-ci"
                 " publish-container ci-status ci-scope pull-request pull-request-merge"
-                " cleanup-container-versions cleanup-github-releases"
+                " cleanup-container-versions"
                 " cleanup-actions-artifacts",
             ),
             (

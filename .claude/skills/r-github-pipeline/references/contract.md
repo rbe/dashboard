@@ -6,7 +6,6 @@ A project writes a divergence under "Divergences" in `docs/pipeline-rules.md`. A
 
 Allowed, when the project differs in fact:
 
-- `publish-github` for a JAR release or a binary release.
 - No `docs` job when there is nothing to render. The Docs blocks of the template are optional.
 - The job `skills-update`, its `schedule` trigger, its step `run: make skills-update-ci`, its permissions, and its use of the optional secret `SKILLS_TOKEN` are part of the template, so they are no divergence. `references/workflow.md` states them. No other job holds the permissions of `skills-update`.
 - No `publish-container` for a library.

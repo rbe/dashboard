@@ -26,6 +26,13 @@ endif
 # remote origin, else the name of the directory. A language template, the
 # image targets, and the tooling targets read it.
 NAME ?= $(or $(shell git remote get-url origin 2>/dev/null | sed -n 's|.*github\.com[:/][^/]*/\([^/]*\)$$|\1|p' | sed 's|\.git$$||'),$(notdir $(CURDIR)))
+# LOWER is a function: $(call LOWER,Text) gives the text in lower case.
+LOWER = $(subst A,a,$(subst B,b,$(subst C,c,$(subst D,d,$(subst E,e,$(subst F,f,$(subst G,g,$(subst H,h,$(subst I,i,$(subst J,j,$(subst K,k,$(subst L,l,$(subst M,m,$(subst N,n,$(subst O,o,$(subst P,p,$(subst Q,q,$(subst R,r,$(subst S,s,$(subst T,t,$(subst U,u,$(subst V,v,$(subst W,w,$(subst X,x,$(subst Y,y,$(subst Z,z,$(1)))))))))))))))))))))))))))
+# The name in an image tag: NAME in lower case. Podman refuses a
+# repository name with an upper-case letter, and a directory or a remote
+# such as EmailToDisk keeps its case in NAME. Every image tag of the
+# skills uses IMAGE_NAME. A container name and the launcher file keep NAME.
+IMAGE_NAME ?= $(call LOWER,$(NAME))
 # The board files: the files that the close of a task changes. A path
 # that ends in / is a directory. The pre-push hook accepts a pushed commit
 # that differs from build/gates.ok only in these files. ci-scope of

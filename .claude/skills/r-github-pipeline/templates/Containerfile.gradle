@@ -1,6 +1,7 @@
-# Gradle app image. make image copies the tested JAR to app.jar in the
-# build context and passes JRE_IMAGE. The image holds the JAR and no
-# source. No Gradle runs in this build.
+# Gradle app image. This file compiles nothing. make build writes the
+# tested JAR to build/dist, and IMAGE_PREPARE copies it to app.jar in the
+# image context. make image passes JRE_IMAGE. The image holds the JAR
+# and no source. No Gradle runs in this build.
 ARG JRE_IMAGE=docker.io/library/eclipse-temurin:25-jre
 
 FROM ${JRE_IMAGE}

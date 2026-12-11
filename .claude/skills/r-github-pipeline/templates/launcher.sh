@@ -22,6 +22,8 @@ if [ -z "$image" ]; then
   fi
 fi
 
+@LAUNCH_PREPARE@
+
 tty=-i
 if [ -t 0 ] && [ -t 1 ]; then tty=-it; fi
 

@@ -4,7 +4,8 @@
 # TOOL_CONTAINERFILE to another path. The contract targets (setup, build,
 # test, format, format-fix, lint, integration, coverage, test-changed) run
 # $(TOOL_IMAGE_ENSURE) first. It builds the image once, tags it
-# localhost/NAME-tools:CHECKSUM, and reuses it. The checksum covers the
+# localhost/NAME-tools:CHECKSUM (NAME in lower case, IMAGE_NAME of
+# tools.mk), and reuses it. The checksum covers the
 # Containerfile and TOOL_IMAGE_BUILD_ARGS, so a change builds a new image.
 # The runner of the language (NODE_IMAGE, PYTHON_IMAGE, GO_IMAGE, or
 # GRADLE_TOOL_IMAGE) uses $(TOOL_IMAGE) as its image.
@@ -47,14 +48,16 @@ TOOL_IMAGE_INPUTS ?=
 TOOL_IMAGE_SUM = $(shell { cat "$(TOOL_CONTAINERFILE)" $(TOOL_IMAGE_INPUTS); printf '%s' '$(TOOL_IMAGE_BUILD_ARGS)'; } | cksum | cut -d' ' -f1)
 
 ifneq ($(strip $(TOOL_CONTAINERFILE)),)
-TOOL_IMAGE ?= localhost/$(NAME)-tools:$(TOOL_IMAGE_SUM)
+TOOL_IMAGE ?= localhost/$(IMAGE_NAME)-tools:$(TOOL_IMAGE_SUM)
+# A failed build or load exits the recipe shell, also inside an && list,
+# where set -e does not stop the shell.
 TOOL_IMAGE_ENSURE ?= podman image exists "$(TOOL_IMAGE)" || { \
 	if [ -n "$(TOOL_IMAGE_TAR)" ] && [ -f "$(TOOL_IMAGE_TAR)" ]; then \
 		podman load -i "$(TOOL_IMAGE_TAR)"; \
 	else \
 		podman build $(PODMAN_NET_ARGS) $(TOOL_IMAGE_BUILD_ARGS) -t "$(TOOL_IMAGE)" -f "$(TOOL_CONTAINERFILE)" "$(TOOL_IMAGE_CONTEXT)" \
 		&& if [ -n "$(TOOL_IMAGE_TAR)" ]; then mkdir -p "$$(dirname "$(TOOL_IMAGE_TAR)")" && podman save -o "$(TOOL_IMAGE_TAR)" "$(TOOL_IMAGE)"; fi; \
-	fi; }
+	fi; } || exit 1
 else
 TOOL_IMAGE ?=
 TOOL_IMAGE_ENSURE ?= true

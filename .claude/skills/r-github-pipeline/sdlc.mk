@@ -134,6 +134,17 @@ GH_TOKEN_FROM_KEYRING = if [ -z "$${GH_TOKEN:-}" ]; then \
 	GH_TOKEN=$$($(THIS_MAKE) -s --no-print-directory gh-token) || exit 1; fi; \
 	export GH_TOKEN
 
+# GH_TOKEN_LAUNCH is the same step for the launcher of make install
+# (LAUNCH_PREPARE of container.mk): the launcher runs on the host without
+# make, so it reads the keyring itself. A project sets
+#   LAUNCH_PREPARE = $(GH_TOKEN_LAUNCH)
+#   LAUNCH_ARGS = -e GH_TOKEN
+# When the keyring has no token, GH_TOKEN stays empty.
+GH_TOKEN_LAUNCH = if [ -z "$${GH_TOKEN:-}" ]; then \
+	raw=$$(security find-generic-password -s '$(GH_KEYRING_SERVICE)' -w 2>/dev/null || secret-tool lookup service '$(GH_KEYRING_SERVICE)' 2>/dev/null || true); \
+	case "$$raw" in go-keyring-base64:*) raw=$$(printf '%s' "$${raw\#go-keyring-base64:}" | base64 -d) ;; esac; \
+	GH_TOKEN=$$raw; fi; export GH_TOKEN
+
 # Nearest ancestor tag whose name starts with v and a digit. Empty when
 # none exists. version rejects anything that is not vMAJOR.MINOR.PATCH.
 GIT_DESCRIBE = git describe --tags --abbrev=0 --match 'v[0-9]*'
@@ -144,9 +155,9 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # setup, build, test, and the publish targets are phony here so a build/
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
-	publish-container publish-github image run stop clean gh-token gh-login \
+	publish-container image run stop clean gh-token gh-login \
 	ci-status ci-scope pull-request pull-request-merge skills-update-ci workflow-sync \
-	cleanup-container-versions cleanup-github-releases cleanup-actions-artifacts
+	cleanup-container-versions cleanup-actions-artifacts
 
 # $(call SDLC_LOG,job,goal)
 # goal is an internal target with no comma. The line that calls this must
@@ -638,68 +649,6 @@ cleanup-container-versions: ## Match CI: on the default branch, keep this run an
 	if [ "$$deleted" -eq 0 ]; then status=kept; reason="Kept $$tag and the next-lower run on that line. Versions that wear latest or a non-rolling tag were left in place."; \
 	elif [ -n "$(DRY_RUN)" ]; then status=dry-run; reason="Would delete $$deleted rolling version(s). Kept $$tag and the next-lower run. Nothing deleted."; \
 	else status=deleted; reason="Kept $$tag and the next-lower run on that line. Versions that wear latest or a non-rolling tag were left in place."; fi
-
-cleanup-github-releases: ## Match CI: on the default branch, keep this release and the next-lower run
-	@set -eu; \
-	mkdir -p build/logs build/summaries; \
-	status=failed; kept=0; deleted=0; reason="cleanup did not finish"; \
-	finish() { printf '# cleanup-github-releases\n\nStatus: %s\nKept: %s\nDeleted: %s\n\n%s\n' "$$status" "$$kept" "$$deleted" "$$reason" > build/summaries/cleanup-github-releases.md; printf 'status=%s\nkept=%s\ndeleted=%s\nreason=%s\n' "$$status" "$$kept" "$$deleted" "$$reason"; }; \
-	trap finish EXIT; \
-	$(SDLC_ON_DEFAULT); \
-	if [ "$$on_default" -eq 0 ]; then status=kept; reason="Ref is not the default branch. Tagged the version only. Nothing deleted."; exit 0; fi; \
-	$(SDLC_TAG); \
-	$(THIS_MAKE) --no-print-directory gh-image; \
-	repo="$(PACKAGE)"; \
-	if [ -z "$$repo" ]; then reason="PACKAGE is empty. Set it to owner/name."; echo "$$reason" >&2; exit 1; fi; \
-	tab=$$(printf '\t'); \
-	releases=$$($(GH) api --paginate "repos/$$repo/releases?per_page=100" --jq '.[] | [(.id|tostring), .tag_name, .created_at] | @tsv'); \
-	code=0; \
-	plan=$$(printf '%s\n' "$$releases" | awk -F "$$tab" -v tag="$$tag" -v keep="$(KEEP_VERSIONS)" ' \
-	  function rolling(t) { return t ~ /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-[1-9][0-9]*$$/ } \
-	  function runof(t) { sub(/^.*-/, "", t); return t + 0 } \
-	  NF < 3 { next } \
-	  { n++; id[n] = $$1; name[n] = $$2; created[n] = $$3 ""; seen[$$2]++; owner[$$2] = n } \
-	  END { \
-	    if (tag == "") { best = 0; \
-	      for (i = 1; i <= n; i++) if (rolling(name[i]) && (best == 0 || created[i] > created[best])) best = i; \
-	      if (best == 0) exit 3; \
-	      tag = name[best] } \
-	    if (seen[tag] != 1) exit 2; \
-	    cur = owner[tag]; line = tag; sub(/-[^-]*$$/, "", line); run = runof(tag); \
-	    for (i = 1; i <= n; i++) ver_run[i] = (rolling(name[i]) && index(name[i], line "-") == 1) ? runof(name[i]) : -1; \
-	    print "tag", tag; \
-	    print "keep", id[cur], name[cur]; \
-	    extra = keep + 0 - 1; \
-	    while (extra > 0) { best = -1; \
-	      for (i = 1; i <= n; i++) { r = ver_run[i]; if (i == cur || r < 0 || r >= run + 0 || picked[r]) continue; if (best < 0 || r > best) best = r } \
-	      if (best < 0) break; picked[best] = 1; extra-- } \
-	    for (i = 1; i <= n; i++) { if (i == cur) continue; \
-	      if (ver_run[i] >= 0 && picked[ver_run[i]]) { print "keep", id[i], name[i]; continue } \
-	      if (!rolling(name[i])) continue; \
-	      print "delete", id[i], name[i] } \
-	  }') || code=$$?; \
-	if [ "$$code" -eq 3 ]; then status=kept; reason="No rolling release MAJOR.MINOR.PATCH-run. Nothing deleted."; exit 0; fi; \
-	if [ "$$code" -ne 0 ]; then \
-	  reason="Release $$tag from $$tag_from is not exactly one release. Refusing to delete."; \
-	  echo "$$reason" >&2; \
-	  exit 1; \
-	fi; \
-	tag=$$(printf '%s\n' "$$plan" | awk '$$1 == "tag" { print $$2; exit }'); \
-	kept=$$(printf '%s\n' "$$plan" | grep -c '^keep ' || true); \
-	deleted=$$(printf '%s\n' "$$plan" | grep -c '^delete ' || true); \
-	printf '%s\n' "$$plan" | while read -r action id name; do \
-	  if [ "$$action" != delete ]; then continue; fi; \
-	  case "$$name" in v*) echo "skip $$name: a v* tag is a version, not a build release"; continue ;; esac; \
-	  if [ -n "$(DRY_RUN)" ]; then echo "would delete release $$name"; \
-	  else \
-	    $(GH) api -X DELETE "repos/$$repo/releases/$$id" >/dev/null; \
-	    $(GH) api -X DELETE "repos/$$repo/git/refs/tags/$$name" >/dev/null; \
-	    echo "deleted release $$name"; \
-	  fi; \
-	done; \
-	if [ "$$deleted" -eq 0 ]; then status=kept; reason="Nothing older than the $$kept kept release(s). v* tags were not deleted."; \
-	elif [ -n "$(DRY_RUN)" ]; then status=dry-run; reason="Would delete $$deleted release(s). Kept $$tag and $$((kept - 1)) former. v* tags were not deleted. Nothing deleted."; \
-	else status=deleted; reason="Kept $$tag and $$((kept - 1)) former. v* tags were not deleted."; fi
 
 # Two runs can list the same artifact. If the other run deletes it first,
 # the DELETE gets HTTP 404, and the artifact counts as gone. Any other

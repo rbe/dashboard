@@ -2,12 +2,11 @@
 
 ## Jobs
 
-The job ids are `setup`, `build`, `test`, `docs` when the repository renders docs (the Docs blocks of the template), `publish-container`, `publish-github` when the project releases a JAR, `skills-update`, and `report`. `skills-update` stands apart from the graph below: it needs no job, and `report` does not wait for it.
+The job ids are `setup`, `build`, `test`, `docs` when the repository renders docs (the Docs blocks of the template), `publish-container`, `skills-update`, and `report`. `skills-update` stands apart from the graph below: it needs no job, and `report` does not wait for it.
 
 ```
 setup ──┬── build ──┬── publish-container ──┐
-        ├── test ───┤                       ├── report
-        │           └── publish-github ─────┤
+        ├── test ───┘                       ├── report
         └── docs ───────────────────────────┘
 ```
 
@@ -30,7 +29,7 @@ setup ──┬── build ──┬── publish-container ──┐
 - The condition stands in the `if:` of the job. No Make target reads `AUTO_PUBLISH`, and `SDLC_CI` has no publish target.
 - A manual publish also runs `build` and `test`, and it needs both to succeed.
 - The workflow cancels a run in progress only when the push is not on the default branch. The concurrency group also holds `skills-update` for a scheduled run and for that job, so a scheduled run and a push run on the default branch never queue behind or replace each other.
-- Permissions: `contents: read` at the top, `actions: write` on `setup`, `packages: write` on `publish-container`, `contents: write` on `publish-github`.
+- Permissions: `contents: read` at the top, `actions: write` on `setup`, `packages: write` on `publish-container`.
 - The YAML contains no `./gradlew`, `npm`, `podman`, `python`, `tar`, `printf`, or `tee`. Gradle is `make build`. The registry login is `make login`.
 - The workflow `env` holds `IMAGE` and `SDLC_DEFAULT_BRANCH`, which is `github.event.repository.default_branch`. The Makefile sets `IMAGE` to the same image name.
 - The Node block of `templates/ci.yml` holds `NODE_VERSION` at 24. A Gradle project deletes that block and uses the JDK of `r-jvm`.
