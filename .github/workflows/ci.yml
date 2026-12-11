@@ -119,13 +119,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_BEFORE: ${{ github.event.before }}
         run: make ci-scope
+      - name: Name the tool image
+        if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
       - name: Restore the tool image
         if: steps.scope.outputs.board-only != 'true' && hashFiles('tools/Containerfile') != ''
         id: tool-image
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TOOL_IMAGE_TAR }}
-          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       # DEPS_TOKEN reads private git dependencies (r-project-setup). An
       # absent repository secret is empty and changes nothing.
       - if: steps.scope.outputs.board-only != 'true'
@@ -172,12 +176,16 @@ jobs:
           name: deps
           path: build/deps
       # End of Deps.
+      - name: Name the tool image
+        if: hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
       - name: Restore the tool image
         if: hashFiles('tools/Containerfile') != ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TOOL_IMAGE_TAR }}
-          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       - run: make build
         env:
           DEPS_TOKEN: ${{ secrets.DEPS_TOKEN }}
@@ -215,12 +223,16 @@ jobs:
           name: deps
           path: build/deps
       # End of Deps.
+      - name: Name the tool image
+        if: hashFiles('tools/Containerfile') != ''
+        id: tool-image-sum
+        run: make tool-image-sum
       - name: Restore the tool image
         if: hashFiles('tools/Containerfile') != ''
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TOOL_IMAGE_TAR }}
-          key: tool-image-${{ runner.os }}-${{ hashFiles('tools/Containerfile', 'Makefile') }}
+          key: tool-image-${{ runner.os }}-${{ steps.tool-image-sum.outputs.sum }}
       - run: make editorconfig
       - run: make format
       - run: make lint

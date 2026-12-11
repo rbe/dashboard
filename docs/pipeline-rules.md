@@ -14,11 +14,9 @@ Registry login is `make login`. It reads `REGISTRY_USER` and `REGISTRY_TOKEN` an
 
 `publish-container` pushes every line of `publish-tags`. On the default branch that is `<version>-<run>` and `latest`. A manual publish from any other ref tags the version only and cleanup deletes nothing. `<version>` is the nearest v* tag on the commit, with the leading `v` removed. `<run>` is the GitHub run number. If that tag is missing, the publish fails and does not invent a version. After a successful default-branch push, `cleanup-container-versions` keeps the current published version and exactly one former, the next-lower run number on that line. One published version means it deletes nothing. Cleanup leaves a version that still has `latest` or any tag other than `MAJOR.MINOR.PATCH-<run>`. A missing GHCR package is an empty list. `latest` is a tag on the newest default-branch version, not another package version. A skipped or failed publish deletes nothing.
 
-The app pipeline does not publish a GitHub release. `.github/workflows/publish-client.yml` packs `@rbe/dashboard-client`, creates a GitHub Release, and publishes that package to GitHub Packages on `workflow_dispatch` and tags `client-v*`. The tag must match `client/package.json`. If it does not, the workflow fails and does not invent a version.
+The app pipeline does not publish a GitHub release. `.github/workflows/publish-client.yml` comes from the template of `r-github-pipeline`. It publishes `@rbe/dashboard-client`.
 
 ## Divergences
 
 Each entry names the shared rule, what differs, and why.
 
-- Rule: `.containerignore` lists `data/`. Here: the image copies `data/dashboard.example.md`, so the ignore lists `data/dashboard.md` and `data/tls` instead of all of `data/`. Why: the example board is part of the image, and the private board is not.
-- Rule: there is one workflow, `.github/workflows/ci.yml`. Here: `.github/workflows/publish-client.yml` packs `@rbe/dashboard-client`, creates a GitHub Release, and publishes it to GitHub Packages. It runs on `workflow_dispatch` and tags `client-v*`. It does not call `make` and does not build the container image. Why: a depending app installs the typed client from GitHub Packages, separate from the image pipeline.
