@@ -32,6 +32,7 @@ This skill gives the Make targets and the code rules for a shell script, a bats 
 - A test runs a script as `bash ./script`, so the test does not depend on the execute bit. A test sets its own `HOME` and temporary folder under `BATS_TEST_TMPDIR`.
 - A bats test file has its `# id:` lines above the first `@test`, with one blank line between.
 - The bats image runs bash 5.2. A script that targets bash 3.2, as the macOS system bash does, uses no bash 4 feature. Shellcheck does not check that, so a reviewer reads the change for it.
+- `/bin/sh` of macOS is bash 3.2 in POSIX mode. A `case` inside `$( )` writes each pattern as `(pattern)`, because bash 3.2 reads the `)` of `pattern)` as the end of `$( )`. bash 5 and dash accept both forms.
 - `make install` copies each file of `INSTALL_FILES` to `$(PREFIX)/bin`. `PREFIX` is `~/.local` by default. `make uninstall` removes them.
 - Apply the recipe rules of `r-project-setup`.
 - If a recipe can fail, start it with `set -eu`.

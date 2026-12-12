@@ -14,10 +14,11 @@
 
 NAME ?= dashboard
 OWNER ?= rbe
-# PORT is the port inside the container. HOST_PORT is the port of the host
-# that make run binds. It stays above 1024, so no root privileges are needed.
-PORT ?= 4173
-HOST_PORT ?= 4173
+# PORT is the https port inside the container. HOST_PORT is the port of the
+# host that make run and the launcher bind, from references/ports.md of
+# r-github-pipeline, so no two projects share it.
+PORT ?= 8443
+HOST_PORT ?= 8445
 DEV_PORT ?= 5173
 DATA_FILE ?= data/dashboard.md
 DATA_ENV ?= DASHBOARD_FILE
