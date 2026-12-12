@@ -1619,12 +1619,13 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         sdlc = (self.PIPELINE / "sdlc.mk").read_text(encoding="utf-8")
         self.assertIn('-f base="$(DEFAULT_BRANCH)"', sdlc)
 
-    def test_the_readme_shows_the_two_diagrams_with_their_explanations(self):
+    def test_the_readme_shows_the_three_diagrams_with_their_explanations(self):
         """id: R-101"""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         sections = {
             "collection-map.svg": "## How the parts work together",
             "board-map.svg": "## The cycle",
+            "skill-dependencies.svg": "## Which skill uses which skill",
         }
         for name, heading in sections.items():
             path = ROOT / "docs" / "diagrams" / name
