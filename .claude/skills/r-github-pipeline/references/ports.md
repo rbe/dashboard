@@ -10,11 +10,13 @@ A command-line tool binds no port and leaves `HOST_PORT` empty. A new project ta
 | finanzdesk (image orgme) | https | 8443 | 8444 |
 | dashboard | https | 8443 | 8445 |
 | ernaehrung | https | 8443 | 8446 |
-| emailtodisk (corpus serve) | http | 8080 | 8447 |
+| emailtodisk (corpus serve) | http | 8447 | 8447 |
 | odisee26 | http | 8080 | 8448 |
 | erechnung (--serve) | http | 8080 | 8449 |
 | reelbox (HTTP API, runs on the host) | http | none | 8450 |
 | gh-sweep | command line | none | none |
 | cloudsync | command line | none | none |
+
+emailtodisk listens on its host port inside too: serve compares the Origin of a request with the port that it listens on. The owner chose this on 2026-12-12, and `docs/pipeline-rules.md` of emailtodisk names the divergence.
 
 orgme-contract ships no image and has no row.

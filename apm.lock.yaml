@@ -6,8 +6,8 @@ dependencies:
 - repo_url: rbe/ralfskills
   name: ralfskills
   host: github.com
-  resolved_commit: 10451deaec8c1d2053bbeebca9db18cee1921b36
-  resolved_ref: 10451deaec8c1d2053bbeebca9db18cee1921b36
+  resolved_commit: 0d581d05bb3d9d7adeaccf56624554e4b762571c
+  resolved_ref: v0.35.0
   version: 0.35.0
   package_type: skill_bundle
   deployed_files:
@@ -191,7 +191,7 @@ dependencies:
     .claude/skills/r-github-pipeline/gh.mk: sha256:2b33ec1506622d56fa1446ded37d1bc01596d451fad2d19c76d5661012af6d96
     .claude/skills/r-github-pipeline/references/contract.md: sha256:ac49ec0d27ae6eb87b55279ebfc8e1d67dd13b2dfb45710f33c7ab277fce5670
     .claude/skills/r-github-pipeline/references/makefile.md: sha256:6302522400158e953b4321a666a71a8d3eee91abef30b28bf54367ea08625c25
-    .claude/skills/r-github-pipeline/references/ports.md: sha256:514a492d05e00e243ee7252e33fedb1891d59fcec7dc54b528baa22867f0c051
+    .claude/skills/r-github-pipeline/references/ports.md: sha256:8fc0cb0253a629e92e4c1cb1ecb7c8b20f3f8e85b2d266df1cbad18741bcb2cf
     .claude/skills/r-github-pipeline/references/setup-files.md: sha256:af0d1d32a6cf0a4f1c4e3134ada39fa087dac6cceadecd98a021af7080e5a5d7
     .claude/skills/r-github-pipeline/references/workflow.md: sha256:91bcf673a9f41a972477d0ab0ce06cfbcb605388c18fab21692fdc8aaaa862a0
     .claude/skills/r-github-pipeline/sdlc.mk: sha256:b20a11a9110e9d885d6924f63ba7349f2ef8ab0b1062e377cde3214d2091e0ad
@@ -307,7 +307,7 @@ dependencies:
     .claude/skills/r-system-state-report/SKILL.md: sha256:ca45cb432e380a90ee0624e665c71c91f110739292abfb80a7a255abc21526e3
     .claude/skills/r-system-state-report/references/cold-reader.md: sha256:ed50761d096ae7e2b8f65888d7b76fc64a3cde0224d736f4f9b3fe453447c7ea
     .claude/skills/r-ux-ui-design/SKILL.md: sha256:e864742800378b5e514b62c86fdc323368bdbe6fa15de045bbb243d6b392b62a
-  content_hash: sha256:64b3b2cb3827214497d0a451ccb38e887bdfcceafd7fcaaa84f4c761c79df355
+  content_hash: sha256:dd42368af268e26d82b9acb8875740af4518465f99f4e8ffa13129595e29d57c
   skill_subset:
   - r-api-design
   - r-board-merge
@@ -575,7 +575,7 @@ deployments:
   owners:
   - rbe/ralfskills
   active_owner: rbe/ralfskills
-  content_hash: sha256:514a492d05e00e243ee7252e33fedb1891d59fcec7dc54b528baa22867f0c051
+  content_hash: sha256:8fc0cb0253a629e92e4c1cb1ecb7c8b20f3f8e85b2d266df1cbad18741bcb2cf
 - kind: project-relative
   target: claude
   value: .claude/skills/r-github-pipeline/references/setup-files.md
