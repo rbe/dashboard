@@ -365,9 +365,14 @@ uninstall: ## Remove the launcher that install wrote
 # with bash 3.2 in POSIX mode, as /bin/sh of macOS runs it, with a
 # stand-in podman that only prints the run line. bash 5 and dash accept
 # text that bash 3.2 refuses, so sh -n on Linux is no check.
+# A mount of $PWD with :Z or :z fails it: Podman would relabel every file
+# below the directory of the caller, such as ~/.Trash in a home directory.
 # help-group: Delivery
 launcher-check: ## Run the launcher under bash 3.2, the sh of macOS, with a stand-in podman
 	@set -eu; \
+	case "$$LAUNCH_ARGS" in *'$$PWD:'*:[Zz]*|*'$${PWD}:'*:[Zz]*) \
+	  printf '%s\n' "launcher-check: LAUNCH_ARGS mounts \$$PWD with :Z or :z. Podman would relabel every file under the directory of the caller, which fails in a home directory, for example on ~/.Trash of macOS. Write --security-opt label=disable instead." >&2; exit 1 ;; \
+	esac; \
 	dir="$(CURDIR)/$(LAUNCHER_CHECK_DIR)"; \
 	mkdir -p "$$dir/fake"; \
 	$(THIS_MAKE) --no-print-directory install PREFIX="$$dir" DESTDIR= >/dev/null; \
