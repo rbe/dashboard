@@ -15,7 +15,6 @@ dependencies:
         - r-project-report
         - r-project-setup
         - r-github-pipeline
-        - r-migrate-docs
         - r-node
         - r-shell
         - r-security
