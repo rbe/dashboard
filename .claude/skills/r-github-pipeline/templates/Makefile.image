@@ -89,11 +89,12 @@ PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 
 # Node: keep for a web app on r-node. Delete the BUILD_CMD += line above
 # and keep this block after the commands of the language template.
-# PORT is the port inside the container, and the container may use a
-# standard port. HOST_PORT is the port of the host that `make run`
-# binds. It stays above 1024, so no root privileges are needed.
-PORT ?= 4173
-HOST_PORT ?= 8173
+# PORT is the port inside the container: 8443 for https, 8080 for http.
+# HOST_PORT is the port of the host that `make run` and the launcher
+# bind. Take the row of the project in references/ports.md of
+# r-github-pipeline, so no two projects share a port.
+PORT ?= 8443
+HOST_PORT ?= 8444
 # The smoke check of make build is the HTTP smoke check of container.mk.
 # SMOKE_PATH switches it on. It starts the image, reads the API path
 # until the body holds SMOKE_NEEDLE, and checks the page at /. curl runs

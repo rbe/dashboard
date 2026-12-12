@@ -50,8 +50,8 @@ COPY shared/openapi.json shared/validate.mjs ./shared/
 # so the mounted board file stays owned by that user.
 USER root
 
-ENV PORT=4173
-EXPOSE 4173
+ENV PORT=8443
+EXPOSE 8443
 
 # The server defaults to 127.0.0.1, which published ports cannot reach.
 ENTRYPOINT ["node", "server/bin/dashboard.mjs"]
