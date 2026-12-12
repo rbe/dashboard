@@ -23,6 +23,7 @@ The test of the repository reads the workflow, the Makefile, and `sdlc.mk`. Repo
 - a `run:` step is not `make <target>`. This includes a step that runs `./gradlew`, `npm`, `podman login`, `python`, or `tar` in place of `make build`, `make login`, `make setup`, `make test`, `make docs`, or `make publish-container`
 - an upload has no `retention-days`, or an intermediate artifact is kept more than 1 day, or `report` is kept more than 14 days
 - `publish-*` is not limited to the dispatch input and to a push to the default branch with `vars.AUTO_PUBLISH == 'true'`, or it does not need `build` and `test`
+- the upload of `image` or `jar` in `build` has no `if:` with the condition of `publish-container`
 - `report` is not the last job or has no `!cancelled()`, or `setup`, `build`, `test`, `docs`, `publish-*`, or `report` can run on the `schedule` trigger or for the job `skills-update`
 - the Makefile does not include `.claude/skills/r-github-pipeline/sdlc.mk` before any target, or a root `sdlc.mk` is the include
 - `make test`, `make build`, or `make setup` runs no recipe, which means that the include switch lost a contract target

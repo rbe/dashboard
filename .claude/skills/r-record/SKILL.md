@@ -11,7 +11,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 
 <mode name="write">
 <steps>
-1. Run `make ids`. If it exits non-zero, an id is a duplicate or above its counter: stop and do not write the document. In step 3 of `r-migrate-docs`, a failure that names an old label with no counter does not stop you. Without the include of `project.mk` or `sdlc.mk`, run `make -f .claude/skills/r-record/index.mk <target>`. `PYTHON_IMAGE=<image>` on that line replaces the default image.
+1. Run `make ids`. If it exits non-zero, an id is a duplicate or above its counter: stop and do not write the document. Without the include of `project.mk` or `sdlc.mk`, run `make -f .claude/skills/r-record/index.mk <target>`. `PYTHON_IMAGE=<image>` on that line replaces the default image.
 2. For a new item, run `make id KIND=<kind>`. It prints the next id and raises the counter. Read `references/id-kinds.md` for the form of each kind.
 3. If the document does not exist, copy its template: `ROADMAP.md`, `adr.md`, `proposal.md`, `history.md`, or `glossary.md`. Keep the layout. Before you write frontmatter or a table row for the first time in a task, read `references/documents.md`.
 4. If a choice must hold, read `references/adr.md` and write it where it says. If no home fits, ask the user.
@@ -44,7 +44,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 - To read one requirement row or one ADR, run `make req ID=<ids>`. To find rows, run `make req Q=<word>`, `OWNER=<skill>`, or `STATUS=planned`. Do not open a whole file of `docs/requirements/` for one row.
 - A deleted id has no target. After the delete, run `make links`. A history file keeps the id as it is.
 - One task has one history file. A deferred slice is a roadmap row with a proposal and has no history file.
-- `r-onboard`, `r-migrate-docs`, and setup mode of `r-project-setup` open no history file, and their commits go on the default branch. An agent on another task opens a history file only when an id names it.
+- `r-onboard` and setup mode of `r-project-setup` open no history file, and their commits go on the default branch. An agent on another task opens a history file only when an id names it.
 - `make ids` matches the `id:` line in the header or the metadata of a test. A roadmap row is work, not a rule, and it is deleted when the slice closes. A test does not name it.
 - A test for a fixed defect names the ADR or the requirement row that states the fixed behaviour.
 - The test name states what the system does when the requirement holds. The test does not build a path to the document.

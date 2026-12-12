@@ -116,7 +116,7 @@ class IdsTest(unittest.TestCase):
         )
 
     def test_an_adr_with_a_version_key_or_a_date_key_fails(self):
-        """id: R-152"""
+        """id: R-56"""
         self.write("docs/ids.yaml", "ADR: 2\n")
         self.write(
             "docs/adr/0001-one.md",
@@ -131,7 +131,7 @@ class IdsTest(unittest.TestCase):
         )
 
     def test_an_adr_status_must_be_accepted_or_superseded(self):
-        """id: R-152"""
+        """id: R-56"""
         self.write("docs/ids.yaml", "ADR: 3\n")
         self.write("docs/adr/ADR-0001.md", "---\nid: ADR-0001\nstatus: Accepted\n---\n")
         self.write(

@@ -12,7 +12,6 @@ Interface:
 
 Start of a task:
 
-- Run `make old-board` before the first skill. If the target fails, the only skill is `r-migrate-docs`.
 - If a step says stop, or needs a skill that is not installed, take no later step. Tell the user the step, the reason, and the missing skill.
 
 Board:

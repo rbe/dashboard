@@ -1,6 +1,6 @@
 # Version of the skill collection
 
-Tell the owner these two things in the reply of step 12 of `r-onboard`, before the last item.
+Tell the owner these two things in the reply of step 11 of `r-onboard`, before the last item.
 
 1. A line `ref: <tag>` under that `git:` line in `apm.yml` pins the version of the collection.
 2. To take a newer version, the owner or the agent does these steps in order:

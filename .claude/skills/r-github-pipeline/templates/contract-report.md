@@ -37,6 +37,7 @@ The include is `.claude/skills/r-github-pipeline/sdlc.mk`. A root `sdlc.mk` is o
 | Job ids and `needs` match the graph. `publish-*` needs `build` and `test` | | |
 | Every `run:` step is `make <target>` | | |
 | `publish-*` runs on the dispatch input, or on the default branch only when `vars.AUTO_PUBLISH == 'true'` | | |
+| `build` uploads `image` or `jar` only under the condition of `publish-container` | | |
 | Version comes from a `vMAJOR.MINOR.PATCH` tag via `make version` | | |
 | `make setup`, `make build`, and `make test` each run a recipe after the include | | |
 | `report` is last and has `!cancelled()` | | |
