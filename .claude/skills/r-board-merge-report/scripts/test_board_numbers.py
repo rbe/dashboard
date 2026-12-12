@@ -189,7 +189,7 @@ class BoardNumbersTest(unittest.TestCase):
             self.assertEqual(lines[-1], "total: 4 units, 25 words")
 
     def test_the_names_of_the_tests_of_an_id_are_printed_sorted_in_one_line(self):
-        """id: R-86"""
+        """id: R-77"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             sample(root)
@@ -223,7 +223,7 @@ class BoardNumbersTest(unittest.TestCase):
             self.assertIn("web/app.test.ts", line_two.split(",")[-1].split(";"))
 
     def test_an_id_with_no_test_has_an_empty_names_cell(self):
-        """id: R-86"""
+        """id: R-77"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             sample(root)

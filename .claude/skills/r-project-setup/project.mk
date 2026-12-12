@@ -57,7 +57,6 @@ include $(PROJECT_MK_DIR)tool-image.mk
 include $(PROJECT_MK_DIR)doctor.mk
 include $(PROJECT_MK_DIR)deps-token.mk
 include $(PROJECT_MK_DIR)skills.mk
-include $(PROJECT_MK_DIR)old-board.mk
 include $(PROJECT_MK_DIR)test-changed.mk
 include $(PROJECT_MK_DIR)check-docs.mk
 -include .claude/skills/r-project-report/report.mk
@@ -81,7 +80,6 @@ help: ## Show the targets
 include $(PROJECT_MK_DIR)contract.mk
 
 -include .claude/skills/r-record/index.mk
--include .claude/skills/r-migrate-docs/migrate.mk
 -include .claude/skills/r-board-merge-report/merge-report.mk
 
 # After the fragments this file includes. A fragment must not replace it.

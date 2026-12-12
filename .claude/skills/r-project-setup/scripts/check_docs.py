@@ -42,7 +42,6 @@ OPTIONAL_SKILL_TARGETS = {
     "r-python": {"python-tooling"},
     "r-shell": {"shell-tooling"},
     "r-board-merge-report": {"board-numbers"},
-    "r-migrate-docs": {"old-board-delete"},
 }
 
 

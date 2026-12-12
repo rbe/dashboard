@@ -43,7 +43,7 @@ The include is `.claude/skills/r-project-setup/project.mk`. A repository that in
 | Gradle, npm, Podman, python, and tar run inside those targets | | |
 | No `.ONESHELL`, no Make 4 function, no shell-script wrapper. GNU Make 3.81 | | |
 | `setup` runs `make doctor` first and installs no tool on the host | | |
-| `doctor`, `skills-install`, `skills-update`, and `old-board` exist | | |
+| `doctor`, `skills-install`, and `skills-update` exist | | |
 | `check-docs` exists and `test` runs it | | |
 | No recipe calls a host tool other than `git` and `podman` | | |
 
