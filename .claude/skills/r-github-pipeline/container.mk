@@ -19,11 +19,8 @@
 #   LOCAL_IMAGE   the local tag of image. Default localhost/NAME:local.
 #                 Every image tag uses IMAGE_NAME of tools.mk, NAME in
 #                 lower case, because Podman refuses upper case there.
-#                 smoke, save, run, and the install launcher use it
-#   LOCAL_VERSION the second local tag, localhost/NAME:LOCAL_VERSION.
-#                 Default: git describe of the newest v tag without the v,
-#                 else the short commit, -dirty for a changed tree, and
-#                 0.0.0-local without Git
+#                 smoke, save, run, and the install launcher use it.
+#                 A local build has this one tag and no version tag
 #   CONTAINERFILE default Containerfile
 #   IMAGE_BUILD_ARGS  extra podman build arguments, such as --build-arg X=Y
 #   SMOKE_CMD     the one check that the image runs. A non-zero exit
@@ -46,23 +43,36 @@
 #                 image of curl
 #   RUN_IMAGE     1 adds the targets run and stop. A project that
 #                 defines its own run and stop leaves this unset
-#   INSTALL_LAUNCHER  1 adds the targets install and uninstall: install
-#                 writes the launcher PREFIX/bin/NAME (PREFIX default
-#                 ~/.local, DESTDIR honoured) from templates/launcher.sh.
-#                 Set it only when the project has no native install.
-#                 The launcher runs LOCAL_IMAGE when it exists, else
-#                 IMAGE:latest, or the image that the variable NAME_IMAGE names
-#                 (NAME in upper case, - written as _)
+#   INSTALL_LAUNCHER  1 adds the targets install, uninstall, and
+#                 launcher-check: install writes the launcher
+#                 PREFIX/bin/IMAGE_NAME (NAME in lower case; PREFIX
+#                 default ~/.local, DESTDIR honoured) from
+#                 templates/launcher.sh. Set it only when the project
+#                 has no native install. The launcher runs the image that
+#                 the variable IMAGE_NAME_IMAGE names (in upper case, -
+#                 written as _), else LOCAL_IMAGE when it exists, else
+#                 IMAGE:latest, which it pulls. When it has no image, it
+#                 says so and stops. With HOST_PORT, the container is
+#                 IMAGE_NAME-launcher; a command-line tool gets no name.
+#                 image-ci runs launcher-check
 #   LAUNCH_ARGS   extra podman run arguments written into the launcher,
 #                 such as -v "$${XDG_DATA_HOME:-$$HOME/.local/share}/NAME:/data:Z".
-#                 The launcher expands shell text in them when it runs
+#                 The launcher expands shell text in them when it runs.
+#                 It runs under bash 3.2, the sh of macOS: a case inside
+#                 $$( ) writes each pattern as (pattern)
+#   BASH32_IMAGE  the image of launcher-check. Default docker.io/library/bash:3.2
 #   LAUNCH_PREPARE  one line of shell that the launcher runs before
 #                 podman, such as $$(GH_TOKEN_LAUNCH) of sdlc.mk, which
 #                 exports GH_TOKEN from the keyring of the host. Default empty
-#   PORT          the port inside the container. Default 443
-#   HOST_PORT     the port of the host that run binds. Default 8443.
+#   PORT          the port inside the container: 8443 for https (the
+#                 default), 8080 for http. Both are above 1024, so the
+#                 image needs no root user to bind it
+#   HOST_PORT     the port of the host that run and the launcher bind.
+#                 No default: each project takes its own port from
+#                 references/ports.md, so no two projects share one.
 #                 It must be above 1024, so no root privileges are
-#                 needed. run fails before the build for a lower port
+#                 needed. run fails before the build when it is empty or
+#                 lower. A command-line tool leaves it empty
 #   RUN_ARGS      extra podman run arguments of run, such as -e and -v
 #   RUN_PREPARE   shell commands that run before run starts the
 #                 container, such as mkdir -p data
@@ -101,14 +111,16 @@
 # and pushes it with `podman manifest push --all`, so the published image
 # is rebuilt for PLATFORMS at publish time. The version label is the
 # publish version. With more than one platform, publish-container first
-# runs multiarch-host. On Linux it installs qemu-user-static when the
+# runs multiarch-host. On Linux it installs MULTIARCH_PACKAGES
+# (qemu-user-binfmt, else qemu-user-static) when the
 # kernel has no binfmt entry for a foreign platform. On macOS the Podman
 # machine needs nothing. A missing tool stops the target with its name.
 #
-# The image tags. image gives the local image two tags, LOCAL_IMAGE and
-# localhost/NAME:LOCAL_VERSION, and never the ghcr.io name. Only
-# publish-container gives the image the name IMAGE, with the tags
-# <X.Y.Z>-<run> and latest.
+# The image tags. image gives the local image one tag, LOCAL_IMAGE, and
+# never the ghcr.io name or a version. A new build moves the tag, and
+# podman image prune removes the old image. Only publish-container on
+# GitHub gives the image the name IMAGE, with the tags <X.Y.Z>-<run> and
+# latest.
 #
 # GNU Make 3.81. See project.mk for the rules of a recipe.
 
@@ -123,9 +135,6 @@ CONTAINER_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 OWNER ?= $(shell git remote get-url origin 2>/dev/null | sed -n 's|.*github\.com[:/]\([^/]*\)/.*|\1|p' | tr 'A-Z' 'a-z')
 IMAGE ?= ghcr.io/$(call LOWER,$(OWNER))/$(IMAGE_NAME)
 LOCAL_IMAGE ?= localhost/$(IMAGE_NAME):local
-# The version of the local build: the newest v tag, without the v, else the
-# short commit, with -dirty for a changed tree. 0.0.0-local without Git.
-LOCAL_VERSION ?= $(or $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null | sed 's/^v//'),0.0.0-local)
 CONTAINERFILE ?= Containerfile
 IMAGE_BUILD_ARGS ?=
 SMOKE_ARGS ?=
@@ -134,8 +143,8 @@ SMOKE_NEEDLE ?=
 SMOKE_PAGE_NEEDLE ?=
 SMOKE_RUN_ARGS ?=
 CURL_IMAGE ?= docker.io/curlimages/curl:8.17.0
-PORT ?= 443
-HOST_PORT ?= 8443
+PORT ?= 8443
+HOST_PORT ?=
 RUN_ARGS ?=
 RUN_PREPARE ?= true
 RUN_INTERACTIVE ?=
@@ -182,7 +191,11 @@ SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm "$(LO
 IMAGE_CONTEXT ?= .
 IMAGE_PREPARE ?= true
 PLATFORMS ?= linux/amd64,linux/arm64
-MULTIARCH_PACKAGES ?= qemu-user-static binfmt-support
+# Ubuntu 26.04 ships the static QEMU with binfmt entries as qemu-user-binfmt;
+# qemu-user-static is only a virtual package there. Older releases have
+# no qemu-user-binfmt, so the fallback installs the old pair.
+MULTIARCH_PACKAGES ?= qemu-user-binfmt
+MULTIARCH_PACKAGES_FALLBACK ?= qemu-user-static binfmt-support
 PUBLISH_PREPARE ?= if ! podman image inspect "$(LOCAL_IMAGE)" >/dev/null 2>&1; then \
 	  test -f "build/image/$(NAME)-image.tar"; \
 	  podman load -i "build/image/$(NAME)-image.tar"; \
@@ -201,12 +214,13 @@ image: ## Build the image
 		--label org.opencontainers.image.source="https://github.com/$(PACKAGE)" \
 		--label org.opencontainers.image.revision="$(or $(GITHUB_SHA),local)" \
 		--label org.opencontainers.image.version="$(or $(GITHUB_RUN_NUMBER),local)" \
-		-t "$(LOCAL_IMAGE)" -t "localhost/$(IMAGE_NAME):$(LOCAL_VERSION)" "$(IMAGE_CONTEXT)"
+		-t "$(LOCAL_IMAGE)" "$(IMAGE_CONTEXT)"
 
 image-ci: ## Build the image, run the smoke check, save the image tar
 	@set -eu; \
 	$(THIS_MAKE) --no-print-directory image; \
 	$(SMOKE_CMD); \
+	$(if $(filter 1,$(INSTALL_LAUNCHER)),$(THIS_MAKE) --no-print-directory launcher-check;) \
 	mkdir -p build/image build/summaries; \
 	rm -f "build/image/$(NAME)-image.tar"; \
 	podman save -o "build/image/$(NAME)-image.tar" "$(LOCAL_IMAGE)"; \
@@ -235,7 +249,8 @@ multiarch-host: ## Make the host able to build the foreign platforms of PLATFORM
 	[ -n "$$missing" ] || exit 0; \
 	if command -v sudo >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then \
 	  sudo apt-get update; \
-	  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y $(MULTIARCH_PACKAGES); \
+	  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y $(MULTIARCH_PACKAGES) \
+	    || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y $(MULTIARCH_PACKAGES_FALLBACK); \
 	else \
 	  printf '%s\n' "multiarch-host: no qemu binfmt entry for$$missing. Install $(MULTIARCH_PACKAGES), or set PLATFORMS= for a single-arch publish." >&2; \
 	  exit 1; \
@@ -301,7 +316,7 @@ stop: ## Remove the pod and the container that run started
 
 check-host-port:
 	@set -eu; \
-	case "$(HOST_PORT)" in ''|*[!0-9]*) printf '%s\n' "run: HOST_PORT '$(HOST_PORT)' is not a number." >&2; exit 1 ;; esac; \
+	case "$(HOST_PORT)" in '') printf '%s\n' "run: set HOST_PORT before the include. references/ports.md of r-github-pipeline gives each project its port." >&2; exit 1 ;; *[!0-9]*) printf '%s\n' "run: HOST_PORT '$(HOST_PORT)' is not a number." >&2; exit 1 ;; esac; \
 	if [ "$(HOST_PORT)" -le 1024 ]; then printf '%s\n' "run: HOST_PORT $(HOST_PORT) must be above 1024, so no root privileges are needed." >&2; exit 1; fi
 
 endif
@@ -319,17 +334,19 @@ LAUNCH_ARGS ?=
 LAUNCH_PREPARE ?=
 export LAUNCH_ARGS LAUNCH_PREPARE
 LAUNCHER_TEMPLATE ?= $(CONTAINER_MK_DIR)templates/launcher.sh
-LAUNCHER_FILE = $(DESTDIR)$(PREFIX)/bin/$(NAME)
-LAUNCHER_IMAGE_VAR = $(shell printf '%s' '$(NAME)' | tr 'a-z-' 'A-Z_')_IMAGE
+LAUNCHER_FILE = $(DESTDIR)$(PREFIX)/bin/$(IMAGE_NAME)
+LAUNCHER_IMAGE_VAR = $(shell printf '%s' '$(IMAGE_NAME)' | tr 'a-z-' 'A-Z_')_IMAGE
+BASH32_IMAGE ?= docker.io/library/bash:3.2
+LAUNCHER_CHECK_DIR = build/launcher-check
 
-.PHONY: install uninstall
+.PHONY: install uninstall launcher-check
 
 # help-group: Delivery
-install: ## Write the launcher PREFIX/bin/NAME that runs the image
+install: ## Write the launcher PREFIX/bin/NAME (in lower case) that runs the image
 	@set -eu; \
 	if [ ! -f "$(LAUNCHER_TEMPLATE)" ]; then printf '%s\n' "install: the template $(LAUNCHER_TEMPLATE) is missing." >&2; exit 1; fi; \
 	mkdir -p "$(dir $(LAUNCHER_FILE))"; \
-	sed -e 's|@NAME@|$(NAME)|g' -e 's|@LOCAL_IMAGE@|$(LOCAL_IMAGE)|g' \
+	sed -e 's|@NAME@|$(IMAGE_NAME)|g' -e 's|@LOCAL_IMAGE@|$(LOCAL_IMAGE)|g' \
 	  -e 's|@IMAGE@|$(IMAGE)|g' -e 's|@IMAGE_VAR@|$(LAUNCHER_IMAGE_VAR)|g' \
 	  -e 's|@PORT@|$(PORT)|g' -e 's|@HOST_PORT@|$(HOST_PORT)|g' \
 	  "$(LAUNCHER_TEMPLATE)" \
@@ -343,6 +360,27 @@ install: ## Write the launcher PREFIX/bin/NAME that runs the image
 uninstall: ## Remove the launcher that install wrote
 	@rm -f "$(LAUNCHER_FILE)"
 	@printf '%s\n' "uninstall: $(LAUNCHER_FILE)"
+
+# launcher-check writes the launcher into LAUNCHER_CHECK_DIR and runs it
+# with bash 3.2 in POSIX mode, as /bin/sh of macOS runs it, with a
+# stand-in podman that only prints the run line. bash 5 and dash accept
+# text that bash 3.2 refuses, so sh -n on Linux is no check.
+# help-group: Delivery
+launcher-check: ## Run the launcher under bash 3.2, the sh of macOS, with a stand-in podman
+	@set -eu; \
+	dir="$(CURDIR)/$(LAUNCHER_CHECK_DIR)"; \
+	mkdir -p "$$dir/fake"; \
+	$(THIS_MAKE) --no-print-directory install PREFIX="$$dir" DESTDIR= >/dev/null; \
+	printf '%s\n' '#!/bin/sh' 'case "$$1" in image) exit 0 ;; esac' 'echo "podman $$*"' > "$$dir/fake/podman"; \
+	chmod 755 "$$dir/fake/podman"; \
+	out=$$(podman run --rm -v "$$dir:/check:ro,Z" -e HOME=/tmp \
+	  -e PATH=/check/fake:/usr/local/bin:/usr/bin:/bin $(BASH32_IMAGE) \
+	  bash --posix "/check/bin/$(IMAGE_NAME)" --version 2>&1) || { \
+	  printf '%s\n' "$$out" >&2; \
+	  printf '%s\n' "launcher-check: the launcher fails under bash 3.2, the sh of macOS." >&2; exit 1; }; \
+	case "$$out" in *"podman run "*) ;; *) printf '%s\n' "$$out" >&2; \
+	  printf '%s\n' "launcher-check: the launcher started no podman run." >&2; exit 1 ;; esac; \
+	printf '%s\n' "launcher-check: $(IMAGE_NAME) runs under bash 3.2"
 
 endif
 

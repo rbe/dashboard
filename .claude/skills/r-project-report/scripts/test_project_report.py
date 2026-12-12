@@ -2010,9 +2010,13 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
                 host = match.group(1)
                 if host.startswith("$("):
                     name = host[2:-1]
-                    default = re.search(rf"(?m)^{name} \??= (\d+)$", text)
+                    default = re.search(rf"(?m)^{name} \??= ?(\d*)$", text)
                     self.assertIsNotNone(default, f"{path.name} {name}")
                     host = default.group(1)
+                    if not host:
+                        # No default: run refuses an empty port first.
+                        self.assertIn(f"case \"$({name})\" in '')", text)
+                        continue
                 self.assertGreater(int(host), 1024, f"{path.name}: {match.group(0)}")
         self.assertGreaterEqual(found, 1)
         # run and stop moved from the Node block into container.mk.
@@ -2022,11 +2026,10 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn('if [ "$(HOST_PORT)" -le 1024 ]', container)
         skill = (self.PIPELINE / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn(
-            "- A container uses a standard port inside. A host binding of `make run`"
-            " uses a port above 1024, for example 8443, so no root privileges are"
-            " needed.",
+            "- A container uses port 8443 inside for https and 8080 for http.",
             skill,
         )
+        self.assertIn("from 8444 on, so no two projects share a port", skill)
 
     def test_gradle_runs_in_podman_and_reaches_the_podman_socket(self):
         """id: R-116"""
@@ -3117,6 +3120,7 @@ HELP_GROUP_OF = {
     "tool-image": "Tools",
     "install": "Delivery",
     "uninstall": "Delivery",
+    "launcher-check": "Delivery",
 }
 TARGET_WITH_HELP = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*):.*## ")
 

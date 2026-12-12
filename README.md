@@ -12,7 +12,7 @@ The running app is the container image. The app pipeline does not publish a GitH
 podman pull ghcr.io/rbe/dashboard:latest
 ```
 
-The published image is a manifest list for `linux/amd64` and `linux/arm64`. `make run` builds it locally and listens on https://127.0.0.1:4173. The certificate is self-signed. The first launch writes it to `data/tls/cert.pem`, and the browser asks before trusting it.
+The published image is a manifest list for `linux/amd64` and `linux/arm64`. `make run` builds it locally and listens on https://127.0.0.1:8445. The certificate is self-signed. The first launch writes it to `data/tls/cert.pem`, and the browser asks before trusting it.
 
 ### npm
 
@@ -64,7 +64,7 @@ Podman and make are enough to build and run the app. Node.js and TypeScript are 
 make run
 ```
 
-Open https://127.0.0.1:4173. `make run` builds the image, starts the container in the background, and `make stop` stops and removes it. The board file is `data/dashboard.md` in this directory, mounted into the container, and the self-signed certificate is written to `data/tls/` there. `make run PORT=9000` listens on that port.
+Open https://127.0.0.1:8445. `make run` builds the image, starts the container in the background, and `make stop` stops and removes it. The board file is `data/dashboard.md` in this directory, mounted into the container, and the self-signed certificate is written to `data/tls/` there. `make run HOST_PORT=9000` listens on that port.
 
 `make help` lists every target. A description that starts with "Match CI" is a job the GitHub workflow runs, so a laptop and CI share one command. Podman is the only container engine. `make ci` runs `setup`, `build`, `editorconfig`, `format`, `lint`, `test`, `integration`, `coverage`, `docs`, and `report` on a laptop. It does not publish.
 

@@ -23,7 +23,7 @@ This skill owns the GitHub delivery contract and `sdlc.mk`, the makefile that im
 </steps>
 <rules>
 - Add no tag trigger to `ci.yml`.
-- A container uses a standard port inside. A host binding of `make run` uses a port above 1024, for example 8443, so no root privileges are needed.
+- A container uses port 8443 inside for https and 8080 for http. `make run` and the launcher bind the host port of the project in `references/ports.md`, from 8444 on, so no two projects share a port and no root privileges are needed. A new project adds its row there.
 - `make run` of a web image starts a pod. Only the pod publishes a port. A project adds a backend container with `POD_MEMBERS_CMD`, not with its own `run`.
 - Add no workflow beside `ci.yml` and `publish-client.yml`, and delete no workflow. Name a third workflow file in the report.
 - Leave the bytes of a root `sdlc.mk` and name it in the report. A root `sdlc.mk` is off the contract.
