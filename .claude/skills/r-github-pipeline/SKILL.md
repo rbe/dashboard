@@ -23,7 +23,7 @@ This skill owns the GitHub delivery contract and `sdlc.mk`, the makefile that im
 </steps>
 <rules>
 - Add no tag trigger to `ci.yml`.
-- A container uses port 8443 inside for https and 8080 for http. `make run` and the launcher bind the host port of the project in `references/ports.md`, from 8444 on, so no two projects share a port and no root privileges are needed. A new project adds its row there.
+- A container uses port 8443 inside for https and 8080 for http. `make run` and the launcher bind the host port of the project in `references/ports.md`, from 8444 on, so no two projects share a port and no root privileges are needed. The table gives no project host port 8080 or 8443: they stay free for other projects in development and test. A new project adds its row there.
 - `make run` of a web image starts a pod. Only the pod publishes a port. A project adds a backend container with `POD_MEMBERS_CMD`, not with its own `run`. If the project sets `POD_TEST_CMD`, `make integration` runs `make pod-test`: the tests run in a test pod with the image and its members.
 - Add no workflow beside `ci.yml` and `publish-client.yml`, and delete no workflow. Name a third workflow file in the report.
 - Leave the bytes of a root `sdlc.mk` and name it in the report. A root `sdlc.mk` is off the contract.
@@ -44,6 +44,7 @@ This skill owns the GitHub delivery contract and `sdlc.mk`, the makefile that im
 
 <rules>
 - Delivery is the container image. The collection has no GitHub release job. The Containerfile compiles nothing: `make build` writes the tested output to `build/dist`, `IMAGE_PREPARE` copies it into `IMAGE_CONTEXT`, and `publish-container` builds the image for `PLATFORMS` from that context. [R-202](../../../apm_modules/rbe/ralfskills/docs/requirements/github-pipeline.md#r-202) holds the rule.
+- A package install in a Containerfile sends its standard output to `/dev/null`, and its errors stay on standard error: `apt-get ... > /dev/null`, `apk add -q`, `pip install -q`. [R-209](../../../apm_modules/rbe/ralfskills/docs/requirements/github-pipeline.md#r-209) holds the rule.
 - Each job id of the workflow is a Make target. `setup`, `build`, `test`, and `docs` come from the `r-project-setup` contract. `publish-container` and `report` come from this skill. The job `skills-update` runs the target `skills-update-ci` of this skill, and a schedule starts it. `login` is a target that the publish job runs, not a job.
 - The project Makefile includes the installed `sdlc.mk` before any target. Do not copy `sdlc.mk` to the repository root, and do not edit a file of this skill.
 - The workflow is one file, `.github/workflows/ci.yml`, named `CI`. A step is `actions/checkout`, an artifact upload or download, or `run: make <target>`. A project with `client/package.json` also has `publish-client.yml`. It publishes the client package, not the image, and `ci.yml` does not call it. It runs only on a tag or `workflow_dispatch`, which a human starts, and the package is small, so it needs no `AUTO_PUBLISH`.

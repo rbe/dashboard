@@ -1,32 +1,36 @@
 #!/usr/bin/env python3
-"""Check the ids of the board, and issue the next id of a kind.
+"""Check the ids of the board, and issue a new id of a kind.
 
-docs/ids.yaml holds one counter for each kind of id, one line `R: 83`. A
-counter is the highest number issued. It only grows, so a deleted id is
-never issued again. An id is valid when its number is not above the counter
-of its kind. A history id has no counter.
+A new id is the kind, the day, and a short random suffix, as
+`W-2026-12-13-k7f`. No file holds a counter, so two branches that each take
+an id change no common line, and Git merges them without a conflict. An id
+of the old form, as `R-83` or `ADR-0004`, stays valid. A history id is the
+day and a slug, as `H-2026-12-13-slugify`.
 """
 
 import re
+import secrets
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ID_LINE = re.compile(r"^id:\s*[\"']?([^\"'#\s]+)")
-ROW_ID = re.compile(r'^\|\s*(?:<a id="[^"]*"></a>)?\s*([A-Z]+-\d+)\s*\|')
-COUNTER_LINE = re.compile(r"^([A-Z]+):\s*(\d+)$")
-NUMBERED = re.compile(r"(ADR|[A-Z])-(\d+)")
-# The kinds that `make id` issues. A counter of another kind in the file is
-# a kind too, as `D` in a repository that kept the old decisions.
-KINDS = ("R", "W", "ADR", "P")
-ID_FORM = re.compile(
-    r"ADR-\d{4}|H-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]-\d+"
-)
+DATED = r"(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*"
+ID_PATTERN = rf"{DATED}|ADR-\d{{4}}|[A-Z]-\d+"
+ID_FORM = re.compile(ID_PATTERN)
+ROW_ID = re.compile(rf'^\|\s*(?:<a id="[^"]*"></a>)?\s*({ID_PATTERN})\s*\|')
+KIND = re.compile(r"ADR|[A-Z]")
+# The suffix has no 0, 1, i, l, and o, so a reader does not mix them up.
+# 31 signs in 3 places give 29791 suffixes for one kind on one day.
+SUFFIX_SIGNS = "abcdefghjkmnpqrstuvwxyz23456789"
+SUFFIX_LENGTH = 3
 # `decisions` and `issues` are the keys of a history file written before
 # the roadmap table. A new file writes `roadmap`. The check is the same.
 LIST_KEY = re.compile(r"^(adrs|decisions|issues|roadmap|proposals|supersedes):(.*)$")
 FRONT_KEY = re.compile(r"^([A-Za-z_]+):(.*)$")
 ADR_STATUSES = ("Accepted", "Superseded")
 ADR_FORBIDDEN_KEYS = ("version", "date")
+ROADMAP_KINDS = ("feature", "defect", "question")
 
 
 def repo_root(start):
@@ -38,7 +42,7 @@ def repo_root(start):
 
 
 def table_paths(docs):
-    """The roadmap and each file of docs/requirements/."""
+    """Each file of docs/requirements/, and a roadmap table not yet moved to docs/roadmap/."""
     return [*sorted((docs / "requirements").glob("*.md")), docs / "ROADMAP.md"]
 
 
@@ -65,60 +69,11 @@ def live_ids(docs):
             continue
         if path.suffix.lower() not in {".md", ".yaml", ".yml"}:
             continue
-        if path.name == "ids.yaml":
-            continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             match = ID_LINE.match(line.strip())
             if match:
                 found.setdefault(match.group(1), []).append(f"{path}:{number}")
     return found
-
-
-def split_id(ident):
-    """The kind and the number of an id that has a counter, else None."""
-    match = NUMBERED.fullmatch(ident)
-    if match is None or match.group(1) == "H":
-        return None
-    return match.group(1), int(match.group(2))
-
-
-def format_id(kind, number):
-    return f"ADR-{number:04d}" if kind == "ADR" else f"{kind}-{number}"
-
-
-def read_counters(path):
-    """The counters of ids.yaml as a dict in file order, and the errors."""
-    counters = {}
-    errors = []
-    if not path.is_file():
-        return counters, errors
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        match = COUNTER_LINE.match(stripped)
-        if match is None:
-            errors.append(f"{path}:{number} is not a counter such as R: 83")
-        elif match.group(1) in counters:
-            errors.append(f"{path}:{number} has a second counter for {match.group(1)}")
-        else:
-            counters[match.group(1)] = int(match.group(2))
-    return counters, errors
-
-
-def write_counters(path, counters):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lines = [f"{kind}: {number}" for kind, number in counters.items()]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def highest_live(live, kind):
-    numbers = [0]
-    for ident in live:
-        parts = split_id(ident)
-        if parts and parts[0] == kind:
-            numbers.append(parts[1])
-    return max(numbers)
 
 
 def front_lists(lines):
@@ -142,21 +97,8 @@ def list_items(text):
     return [item.strip().strip("'\"") for item in text[1:-1].split(",") if item.strip()]
 
 
-def above_counter(ident, counters):
-    """The error text when an id has no counter or is above it, else None."""
-    parts = split_id(ident)
-    if parts is None:
-        return None
-    kind, number = parts
-    if kind not in counters:
-        return f"{ident} has no counter: docs/ids.yaml has no line for {kind}"
-    if number > counters[kind]:
-        return f"{ident} is above the counter {kind}: {counters[kind]} of docs/ids.yaml"
-    return None
-
-
-def list_errors(docs, counters):
-    """A frontmatter list is [a, b], and [] when empty. Each item is an id that is not above its counter."""
+def list_errors(docs):
+    """A frontmatter list is [a, b], and [] when empty. Each item is an id."""
     errors = []
     for path in sorted(docs.rglob("*.md")):
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -169,10 +111,6 @@ def list_errors(docs, counters):
             for item in items:
                 if not ID_FORM.fullmatch(item):
                     errors.append(f"{place} {key} holds {item}, which is not an id")
-                    continue
-                problem = above_counter(item, counters)
-                if problem:
-                    errors.append(f"{place} {key} names {item}: {problem}")
     return errors
 
 
@@ -206,58 +144,71 @@ def adr_errors(docs):
     return errors
 
 
+def roadmap_errors(docs):
+    """A roadmap file is docs/roadmap/<id>.md, and its kind is feature, defect, or question."""
+    errors = []
+    for path in sorted((docs / "roadmap").glob("*.md")):
+        keys = {
+            key: (index, value)
+            for index, key, value in front_keys(
+                path.read_text(encoding="utf-8").splitlines()
+            )
+        }
+        ident = keys.get("id", (0, ""))[1]
+        if ident != path.stem:
+            errors.append(
+                f"{path} has the id {ident or 'none'}: name the file {ident}.md"
+            )
+        index, kind = keys.get("kind", (0, ""))
+        if kind not in ROADMAP_KINDS:
+            errors.append(
+                f"{path}:{index + 1} kind is {kind or 'none'}: write {', '.join(ROADMAP_KINDS)}"
+            )
+    return errors
+
+
 def check(root):
     docs = root / "docs"
     live = live_ids(docs)
-    counters, errors = read_counters(docs / "ids.yaml")
+    errors = []
     if (docs / "REQUIREMENTS.md").exists():
         errors.append(
             f"{docs / 'REQUIREMENTS.md'} exists: move its rows to docs/requirements/<skill>.md"
         )
-    errors += list_errors(docs, counters)
+    errors += list_errors(docs)
     errors += adr_errors(docs)
+    errors += roadmap_errors(docs)
     for ident, places in sorted(live.items()):
         if len(places) > 1:
             errors.append(f"{ident} is used {len(places)} times: {', '.join(places)}")
-        problem = above_counter(ident, counters)
-        if problem:
-            errors.append(f"{places[0]} {problem}")
     return errors
 
 
-def next_id(root, kind):
-    """Issue the next id of a kind: raise its counter by one and return the id."""
-    path = root / "docs" / "ids.yaml"
-    counters, errors = read_counters(path)
-    if errors:
-        return None, errors
-    if kind not in KINDS and kind not in counters:
-        return None, [f"{kind} is not a kind with a counter: {', '.join(KINDS)}"]
+def today():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def suffix():
+    return "".join(secrets.choice(SUFFIX_SIGNS) for _ in range(SUFFIX_LENGTH))
+
+
+def next_id(root, kind, day=None, make_suffix=suffix):
+    """A new id of a kind: the kind, the day, and a suffix that no live id has."""
+    if not KIND.fullmatch(kind) or kind == "H":
+        return None, [
+            f"{kind} is not a kind: write ADR or one capital letter other than H"
+        ]
     live = live_ids(root / "docs")
-    for known in KINDS:
-        counters[known] = max(counters.get(known, 0), highest_live(live, known))
-    counters[kind] = max(counters[kind], highest_live(live, kind)) + 1
-    write_counters(path, counters)
-    return format_id(kind, counters[kind]), []
-
-
-def raise_counter(root, kind, number):
-    """Set the counter of a kind to number. A counter never goes down."""
-    if not re.fullmatch(r"[A-Z]+", kind):
-        return [f"{kind} is not a kind: write capital letters"]
-    path = root / "docs" / "ids.yaml"
-    counters, errors = read_counters(path)
-    if errors:
-        return errors
-    if number <= counters.get(kind, -1):
-        return [f"The counter {kind} is {counters[kind]}, not below {number}"]
-    counters[kind] = number
-    write_counters(path, counters)
-    return []
+    day = day or today()
+    for _ in range(100):
+        ident = f"{kind}-{day}-{make_suffix()}"
+        if ident not in live:
+            return ident, []
+    return None, [f"no free suffix for {kind}-{day}: run make id again"]
 
 
 def usage():
-    print("usage: ids.py | ids.py id KIND | ids.py raise KIND NUMBER", file=sys.stderr)
+    print("usage: ids.py | ids.py id KIND", file=sys.stderr)
     return 2
 
 
@@ -267,8 +218,6 @@ def main(argv):
         ident, errors = next_id(root, argv[2])
         if ident:
             print(ident)
-    elif len(argv) == 4 and argv[1] == "raise" and argv[3].isdigit():
-        errors = raise_counter(root, argv[2], int(argv[3]))
     elif len(argv) == 1:
         errors = check(root)
     else:

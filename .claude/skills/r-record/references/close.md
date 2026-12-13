@@ -14,7 +14,7 @@ The steps of close mode:
 
 1. The target sets the history status to `closed`.
 2. The target writes the Release section when it is still `Not invoked yet.`: the merge of the branch into the default branch ships the slice. A slice that does not ship has the Release section `Not invoked: this slice does not ship.` before the close, and the target keeps it.
-3. The target deletes each roadmap row that `roadmap:` of the history file names. A defect and a question are roadmap rows too. The counter of `docs/ids.yaml` keeps the number, so it is never issued again.
+3. The target deletes the file `docs/roadmap/<id>.md` of each id that `roadmap:` of the history file names. A defect and a question are roadmap rows too. `make id` gives no id that a document still has.
 4. If a test still names a deleted roadmap id, stop. The test must name a rule, as the test rules of `SKILL.md` say. Ask `r-record` to write the rule first, as `SKILL.md` says about a choice that must hold.
 5. The target deletes the file `docs/proposals/<id>.md` of each id in `proposals:`. Git keeps its text. The history file keeps the id in `proposals:`.
 6. Before the target runs, shorten the history file to at most 150 words below its frontmatter. Keep the four headings. Keep what changed, the ids, the gate results, and what was not run. Git keeps the full text.

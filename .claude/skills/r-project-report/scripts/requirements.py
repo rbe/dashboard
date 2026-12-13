@@ -7,11 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ID_LINE = re.compile(r"^id:\s*[\"']?([^\"'#\s]+)")
-ID_CELL = re.compile(r"^[A-Z]+-\d+$")
+ID_CELL = re.compile(
+    r"^(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]+-\d+)$"
+)
 ANCHOR = re.compile(r'^<a id="[^"]*"></a>')
 IN_FORCE = "in force"
 # A test proves a rule in force. A roadmap row and a planned row are
-# work. A roadmap row ends, and its number is never issued again.
+# work. A roadmap row ends, and its id is never issued again.
 PROVABLE = {"adr", "requirement"}
 SKIP = {
     ".git",
@@ -105,16 +107,37 @@ def requirement_rows(root: Path) -> list[Requirement]:
 
 
 def roadmap_rows(root: Path) -> list[Requirement]:
-    return [
-        Requirement(
-            row["id"],
-            "roadmap",
-            row.get("title", ""),
-            row.get("kind", ""),
-            "docs/ROADMAP.md",
-        )
-        for row in table_rows(root / "docs" / "ROADMAP.md")
-    ]
+    """Each file of docs/roadmap/: one piece of work, one defect, or one question."""
+    folder = root / "docs" / "roadmap"
+    found = []
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        data = frontmatter_keys(path.read_text(encoding="utf-8"))
+        if "id" in data:
+            found.append(
+                Requirement(
+                    data["id"],
+                    "roadmap",
+                    data.get("title", ""),
+                    data.get("kind", ""),
+                    path.relative_to(root).as_posix(),
+                )
+            )
+    return found
+
+
+def frontmatter_keys(text: str) -> dict[str, str]:
+    """The keys of a frontmatter block as plain strings."""
+    lines = text.split("\n")
+    found: dict[str, str] = {}
+    if not lines or lines[0].strip() != "---":
+        return found
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        key, sep, value = line.partition(":")
+        if sep and key.strip() and not key.startswith(" "):
+            found[key.strip()] = value.strip().strip("'\"")
+    return found
 
 
 def repo_root(start: Path) -> Path:

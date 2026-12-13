@@ -8,7 +8,8 @@
 #   make links
 #   make links-check
 #   make id KIND=W
-#   make id-raise KIND=D TO=24
+#   make roadmap
+#   make board-migrate
 #   make req ID="R-45 R-75"
 #   make req Q=podman FULL=1
 #   make req OWNER=record STATUS=planned
@@ -23,15 +24,19 @@
 # statement to a list. The ADRs of docs/adr/ are read by ID, Q, and STATUS.
 # They have no owner, so OWNER lists rows only.
 #
-# id prints the next id of a kind (R, W, ADR, or P) and raises the
-# counter of that kind in docs/ids.yaml by one. A number is never given
-# twice. id-raise sets a counter to a higher number, for the ids that
-# a repository already uses.
+# id prints a new id of a kind (R, W, ADR, or P): the kind, the day, and a
+# random suffix, as W-2026-12-13-k7f. It writes no file, so two branches
+# that each take an id change no common line. roadmap prints the files of
+# docs/roadmap/ as one table. board-migrate moves a repository from the
+# old board: one file for each row of docs/ROADMAP.md, no docs/ids.yaml,
+# and links to the new files.
 #
 # toon writes docs/adr/index.toon and docs/skill-index.toon. Git holds
-# both files, so an agent reads them in every environment. toon-check
-# writes nothing and fails when a committed index differs from the text
-# that toon writes. board-check runs it, so make test fails on an old index.
+# only the skill index, which changes only with the installed skills.
+# make setup writes the ADR index, and an agent runs toon before it reads
+# it. toon-check writes nothing and fails when the skill index differs from
+# the text that toon writes. board-check runs it, so make test fails on an
+# old skill index.
 # A repository with docs/requirements/ and no ADR file writes
 # docs/requirements-index.toon instead, and does not create docs/adr/.
 # When both exist, toon writes the ADR index.
@@ -41,12 +46,15 @@ ifndef RECORD_INDEX_MK
 RECORD_INDEX_MK := 1
 
 RECORD_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+# The document indexes. Each new ADR or row changes their header line, so
+# Git does not hold them, and two branches do not conflict there.
+BOARD_INDEXES = docs/adr/index.toon docs/requirements-index.toon
 
 ifndef PYTHON
 include $(RECORD_DIR)../r-project-setup/podman-python.mk
 endif
 
-.PHONY: toon toon-check ids id id-raise req links links-check board-check history-close history-check
+.PHONY: toon toon-check ids id roadmap board-migrate req links links-check board-check history-close history-check
 
 # help-group: Board
 toon: ## Write the ADR or requirements index, and the skill index
@@ -58,15 +66,22 @@ toon-check: ## Fail when a committed index differs from what make toon writes
 ids: ## Reject a repeated id, an id above its counter, and a list item that is no id
 	$(PYTHON) "$(RECORD_DIR)scripts/ids.py"
 
-id: ## Print the next id of a kind and raise its counter. Set KIND=R, W, ADR, or P
+id: ## Print a new id of a kind, as W-2026-12-13-k7f. Set KIND=R, W, ADR, or P
 	@set -eu; \
 	if [ -z "$(KIND)" ]; then printf '%s\n' "id: set KIND=<R, W, ADR, or P>" >&2; exit 1; fi; \
 	$(PYTHON) "$(RECORD_DIR)scripts/ids.py" id "$(KIND)"
 
-id-raise: ## Set the counter of a kind to a higher number. Set KIND= and TO=
+roadmap: ## Print the roadmap: the files of docs/roadmap/ as one table
+	@$(PYTHON) "$(RECORD_DIR)scripts/roadmap.py"
+
+board-migrate: ## Move the old board: docs/ROADMAP.md to docs/roadmap/, delete docs/ids.yaml, stop tracking the document index, write the links
+	$(PYTHON) "$(RECORD_DIR)scripts/roadmap.py" migrate
 	@set -eu; \
-	if [ -z "$(KIND)" ] || [ -z "$(TO)" ]; then printf '%s\n' "id-raise: set KIND=<kind> and TO=<number>" >&2; exit 1; fi; \
-	$(PYTHON) "$(RECORD_DIR)scripts/ids.py" raise "$(KIND)" "$(TO)"
+	for path in $(BOARD_INDEXES); do \
+	  grep -qxF "$$path" .gitignore 2>/dev/null || printf '%s\n' "$$path" >> .gitignore; \
+	  git rm -q --cached --ignore-unmatch "$$path"; \
+	done
+	$(MAKE) --no-print-directory links
 
 # req takes only a value from the command line. OWNER is also the GitHub
 # owner of an image in sdlc.mk, and a variable of the environment must not

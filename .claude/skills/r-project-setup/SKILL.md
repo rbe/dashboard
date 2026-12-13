@@ -18,15 +18,15 @@ This skill owns the Make contract: the Makefile, the standard targets, `CLAUDE.m
    - The Makefile sets the variables, then includes `.claude/skills/r-project-setup/project.mk` before any target. If it includes `.claude/skills/r-github-pipeline/sdlc.mk`, leave this include out. That file provides `help` and the same targets.
 3. Fill the command variables. Read `references/makefile.md` for the variables. Read `references/setup-cases.md`, "A command variable", before you set one, and when a recipe runs a tool on the host.
 4. If the Makefile came from a template in this run, or a file that the tooling target writes is missing, run the tooling target that the language skill names.
-5. Add each missing line to `.gitignore`: `build/`, `apm_modules/`, and the lines that the tooling reference of the language skill names. Remove a line that ignores `docs/adr/index.toon`, `docs/requirements-index.toon`, or `docs/skill-index.toon`. Git holds those indexes.
-6. Run `make toon`. Step 10 commits the indexes. Step 7 fills the brackets of the template from `docs/skill-index.toon`.
+5. Add each missing line to `.gitignore`: `build/`, `apm_modules/`, and the lines that the tooling reference of the language skill names. Add `docs/adr/index.toon` and `docs/requirements-index.toon`, because each new ADR or row changes their header line. Remove a line that ignores `docs/skill-index.toon`. Git holds that index.
+6. Run `make toon`. Step 10 commits the skill index. Step 7 fills the brackets of the template from `docs/skill-index.toon`.
 7. Write `CLAUDE.md`. If the file is missing, copy `templates/CLAUDE.md` and fill each bracket from the project and from `docs/skill-index.toon`. The answer of step 1 is the ship sentence. If the file exists, read `references/setup-cases.md`, "An existing `CLAUDE.md`".
 8. Make each item of `<checks>` true, in order. Stop at the first item that cannot be made true.
    - Write a missing `.editorconfig` from `templates/editorconfig`.
    - Set `FORMAT_CMD`, `FORMAT_FIX_CMD`, `LINT_CMD`, and `INTEGRATION_CMD` as step 3 says. Leave an integration test out of `TEST_CMD`.
    - If a test has no id, read `references/setup-cases.md`, "A test with no id".
 9. If each required command variable is set, or the Makefile defines that target, run `make setup`. Otherwise leave the run for later and name the empty variable.
-10. Commit every file that this mode wrote, and each of these that exists: the indexes that `make toon` writes, the manifest and its lockfile, `.claude/skills/`, `apm.yml`, and `apm.lock.yaml`. Push.
+10. Commit every file that this mode wrote, and each of these that exists: the skill index, the manifest and its lockfile, `.claude/skills/`, `apm.yml`, and `apm.lock.yaml`. Push.
 </steps>
 <rules>
 - Do not define a target of the Make contract again after the include. Those targets are `setup`, `build`, `test`, `editorconfig`, `format`, `format-fix`, `lint`, `integration`, `coverage`, `test-changed`, `help`, and `doctor`. To change what one does, set its command variable before the include.

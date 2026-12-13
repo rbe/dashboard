@@ -4,6 +4,8 @@
 import importlib.util
 import io
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -49,51 +51,43 @@ class IdsTest(unittest.TestCase):
         errors = ids.check(self.root)
         self.assertTrue(any("H-2026-11-15-one is used 2 times" in e for e in errors))
 
-    def test_a_live_id_above_its_counter_fails(self):
+    def test_an_old_id_and_a_new_id_are_both_valid(self):
         """id: R-13"""
-        self.write("docs/ids.yaml", "P: 1\n")
         self.write("docs/proposals/P-2.md", "---\nid: P-2\nstatus: open\n---\n")
-        errors = ids.check(self.root)
-        self.assertTrue(any("P-2 is above the counter P: 1" in e for e in errors))
-
-    def test_a_live_id_of_a_kind_with_no_counter_fails(self):
-        """id: R-13"""
-        self.write("docs/ids.yaml", "R: 5\n")
-        self.write("docs/proposals/P-1.md", "---\nid: P-1\nstatus: open\n---\n")
-        errors = ids.check(self.root)
-        self.assertTrue(any("P-1 has no counter" in error for error in errors))
-
-    def test_a_counter_may_stand_above_the_highest_live_id(self):
-        """id: R-13"""
-        self.write("docs/ids.yaml", "P: 9\n")
-        self.write("docs/proposals/P-2.md", "---\nid: P-2\nstatus: open\n---\n")
+        self.write(
+            "docs/roadmap/W-2026-12-13-k7f.md",
+            "---\nid: W-2026-12-13-k7f\ntitle: One\nkind: defect\nproposals: [P-2]\n---\n",
+        )
+        self.write(
+            "docs/history/H-1.md",
+            "---\nid: H-1\nroadmap: [W-2026-12-13-k7f, W-5]\nadrs: [ADR-0004, ADR-2026-12-13-ab3]\n---\n",
+        )
         self.assertEqual(ids.check(self.root), [])
 
-    def test_a_roadmap_row_is_a_live_id_and_a_roadmap_list_may_name_it(self):
+    def test_an_old_roadmap_table_row_is_a_live_id(self):
         """id: R-13"""
-        self.write("docs/ids.yaml", "W: 1\n")
         self.write(
             "docs/ROADMAP.md",
             "| Id | Kind | Title | Proposal |\n| --- | --- | --- | --- |\n"
             "| W-1 | defect | One. | |\n",
         )
-        self.write("docs/history/H-1.md", "---\nid: H-1\nroadmap: [W-1]\n---\n")
-        self.assertEqual(ids.check(self.root), [])
-
-    def test_a_list_may_name_an_id_whose_row_is_gone(self):
-        """id: R-13"""
-        self.write("docs/ids.yaml", "W: 9\n")
-        self.write("docs/history/H-1.md", "---\nid: H-1\nroadmap: [W-5]\n---\n")
-        self.assertEqual(ids.check(self.root), [])
-
-    def test_a_list_that_names_an_id_above_its_counter_fails(self):
-        """id: R-13"""
-        self.write("docs/ids.yaml", "W: 4\n")
-        self.write("docs/history/H-1.md", "---\nid: H-1\nroadmap: [W-5]\n---\n")
+        self.write("docs/roadmap/W-1.md", "---\nid: W-1\nkind: defect\n---\n")
         errors = ids.check(self.root)
-        self.assertTrue(
-            any("W-5: W-5 is above the counter W: 4" in error for error in errors)
-        )
+        self.assertTrue(any("W-1 is used 2 times" in error for error in errors))
+
+    def test_a_roadmap_file_has_its_id_as_name_and_a_known_kind(self):
+        """id: R-13"""
+        self.write("docs/roadmap/W-2.md", "---\nid: W-3\nkind: defect\n---\n")
+        self.write("docs/roadmap/W-4.md", "---\nid: W-4\nkind: wish\n---\n")
+        errors = ids.check(self.root)
+        self.assertTrue(any("W-2.md has the id W-3" in error for error in errors))
+        self.assertTrue(any("W-4.md:3 kind is wish" in error for error in errors))
+
+    def test_a_counter_file_is_not_read(self):
+        """id: R-13"""
+        self.write("docs/ids.yaml", "retired:\n- D-1\nP: 1\n")
+        self.write("docs/proposals/P-9.md", "---\nid: P-9\nstatus: open\n---\n")
+        self.assertEqual(ids.check(self.root), [])
 
     def test_a_list_that_is_text_or_has_no_brackets_fails(self):
         """id: R-13"""
@@ -106,19 +100,8 @@ class IdsTest(unittest.TestCase):
         self.assertTrue(any("issues is not a list" in error for error in errors))
         self.assertTrue(any("text, which is not an id" in error for error in errors))
 
-    def test_a_line_that_is_not_a_counter_fails(self):
-        """id: R-13"""
-        self.write("docs/ids.yaml", "retired:\n- D-1\nR: 1\nR: 2\n")
-        errors = ids.check(self.root)
-        self.assertTrue(any("ids.yaml:1 is not a counter" in e for e in errors))
-        self.assertTrue(any("ids.yaml:2 is not a counter" in e for e in errors))
-        self.assertTrue(
-            any("ids.yaml:4 has a second counter for R" in e for e in errors)
-        )
-
     def test_an_adr_with_a_version_key_or_a_date_key_fails(self):
         """id: R-56"""
-        self.write("docs/ids.yaml", "ADR: 2\n")
         self.write(
             "docs/adr/0001-one.md",
             "---\nid: ADR-0001\nstatus: Accepted\nversion: 2\ndate: 2026-11-27\n---\n",
@@ -133,7 +116,6 @@ class IdsTest(unittest.TestCase):
 
     def test_an_adr_status_must_be_accepted_or_superseded(self):
         """id: R-56"""
-        self.write("docs/ids.yaml", "ADR: 3\n")
         self.write("docs/adr/ADR-0001.md", "---\nid: ADR-0001\nstatus: Accepted\n---\n")
         self.write(
             "docs/adr/ADR-0002.md", "---\nid: ADR-0002\nstatus: Superseded\n---\n"
@@ -143,48 +125,69 @@ class IdsTest(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("template.md:3 status is Proposed", errors[0])
 
-    def test_next_id_raises_the_counter_and_never_gives_a_number_twice(self):
+    def test_next_id_is_the_kind_the_day_and_a_suffix_and_writes_no_file(self):
         """id: R-13"""
-        self.write("docs/ids.yaml", "R: 7\nW: 5\nADR: 14\nP: 0\n")
-        path = self.root / "docs" / "ids.yaml"
-        self.assertEqual(ids.next_id(self.root, "W"), ("W-6", []))
-        self.assertEqual(ids.next_id(self.root, "W"), ("W-7", []))
-        self.assertEqual(ids.next_id(self.root, "ADR"), ("ADR-0015", []))
-        self.assertEqual(
-            path.read_text(encoding="utf-8"), "R: 7\nW: 7\nADR: 15\nP: 0\n"
-        )
-        self.assertEqual(ids.check(self.root), [])
+        ident, errors = ids.next_id(self.root, "W", day="2026-12-13")
+        self.assertEqual(errors, [])
+        self.assertRegex(ident, r"^W-2026-12-13-[a-z2-9]{3}$")
+        self.assertNotRegex(ident[-3:], r"[01ilo]")
+        adr, _ = ids.next_id(self.root, "ADR", day="2026-12-13")
+        self.assertRegex(adr, r"^ADR-2026-12-13-[a-z2-9]{3}$")
+        self.assertEqual(list((self.root / "docs").rglob("*.*")), [])
 
-    def test_next_id_starts_above_the_highest_live_id_when_no_file_exists(self):
+    def test_next_id_skips_a_suffix_that_a_live_id_has(self):
         """id: R-13"""
         self.write(
-            "docs/requirements/record.md",
-            "| Id | T | S |\n| --- | --- | --- |\n| R-3 | One | Two. |\n",
+            "docs/proposals/P-2026-12-13-aaa.md", "---\nid: P-2026-12-13-aaa\n---\n"
         )
-        self.assertEqual(ids.next_id(self.root, "R"), ("R-4", []))
-        path = self.root / "docs" / "ids.yaml"
-        self.assertEqual(path.read_text(encoding="utf-8"), "R: 4\nW: 0\nADR: 0\nP: 0\n")
-        self.assertEqual(ids.check(self.root), [])
+        suffixes = iter(["aaa", "aaa", "bbb"])
+        ident, errors = ids.next_id(
+            self.root, "P", day="2026-12-13", make_suffix=lambda: next(suffixes)
+        )
+        self.assertEqual((ident, errors), ("P-2026-12-13-bbb", []))
 
-    def test_next_id_refuses_a_kind_with_no_counter(self):
+    def test_next_id_refuses_a_history_kind_and_a_word(self):
         """id: R-13"""
-        for kind in ("H", "X"):
+        for kind in ("H", "x", "WW"):
             ident, errors = ids.next_id(self.root, kind)
             self.assertIsNone(ident)
             self.assertTrue(errors)
-        self.assertFalse((self.root / "docs" / "ids.yaml").exists())
 
-    def test_raise_counter_sets_a_kind_and_never_lowers_it(self):
+    def test_two_branches_that_each_add_a_roadmap_file_and_an_adr_merge_without_conflict(
+        self,
+    ):
         """id: R-13"""
-        self.assertEqual(ids.raise_counter(self.root, "D", 24), [])
-        self.assertEqual(ids.next_id(self.root, "D"), ("D-25", []))
-        errors = ids.raise_counter(self.root, "D", 25)
-        self.assertTrue(any("not below 25" in error for error in errors))
-        self.assertTrue(ids.raise_counter(self.root, "d", 3))
-        path = self.root / "docs" / "ids.yaml"
-        self.assertEqual(
-            path.read_text(encoding="utf-8"), "D: 25\nR: 0\nW: 0\nADR: 0\nP: 0\n"
-        )
+        git = shutil.which("git")
+        if git is None:
+            self.fail("git is missing: the test image must have git")
+
+        def run(*args):
+            subprocess.run(
+                [git, "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                cwd=self.root,
+                check=True,
+                capture_output=True,
+            )
+
+        self.write("docs/adr/ADR-0001.md", "---\nid: ADR-0001\nstatus: Accepted\n---\n")
+        run("init", "-q", "-b", "main")
+        run("add", "docs")
+        run("commit", "-q", "-m", "base")
+        for branch in ("one", "two"):
+            run("checkout", "-q", "-b", branch, "main")
+            for kind, folder in (("W", "roadmap"), ("ADR", "adr")):
+                ident, _ = ids.next_id(self.root, kind)
+                extra = "kind: feature\n" if kind == "W" else "status: Accepted\n"
+                self.write(
+                    f"docs/{folder}/{ident}.md", f"---\nid: {ident}\n{extra}---\n"
+                )
+            run("add", "docs")
+            run("commit", "-q", "-m", branch)
+        run("checkout", "-q", "main")
+        run("merge", "-q", "--no-edit", "one")
+        run("merge", "-q", "--no-edit", "two")
+        self.assertEqual(len(list((self.root / "docs" / "roadmap").glob("*.md"))), 2)
+        self.assertEqual(ids.check(self.root), [])
 
 
 skill_index = load("skill_index", HERE / "skill_index.py")
@@ -338,23 +341,36 @@ class IndexTargetTest(unittest.TestCase):
             self.assertEqual(toon.stale_indexes(root), [])
             self.assertEqual(toon.check(root), 0)
 
-    def test_the_check_names_an_index_that_is_missing_or_old(self):
+    def test_the_check_names_a_skill_index_that_is_missing_or_old_and_skips_the_adr_index(
+        self,
+    ):
         """id: R-6"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             adr = root / "docs" / "adr"
             adr.mkdir(parents=True)
             self.assertEqual(
-                toon.stale_indexes(root),
-                [adr / "index.toon", root / "docs" / "skill-index.toon"],
+                toon.stale_indexes(root), [root / "docs" / "skill-index.toon"]
             )
             toon.write_indexes(root)
             (adr / "ADR-0001.md").write_text(
                 "---\nid: ADR-0001\ntitle: New\nstatus: Accepted\n---\n",
                 encoding="utf-8",
             )
-            self.assertEqual(toon.stale_indexes(root), [adr / "index.toon"])
+            self.assertEqual(toon.stale_indexes(root), [])
+            (root / "docs" / "skill-index.toon").write_text("old\n", encoding="utf-8")
             self.assertEqual(toon.check(root), 1)
+
+    def test_git_ignores_the_document_indexes_and_holds_the_skill_index(self):
+        """id: R-6"""
+        ignored = (HERE.parents[2] / ".gitignore").read_text(encoding="utf-8").split()
+        self.assertIn("docs/requirements-index.toon", ignored)
+        self.assertNotIn("docs/skill-index.toon", ignored)
+        recipe = (HERE.parent / "index.mk").read_text(encoding="utf-8")
+        self.assertIn(
+            "BOARD_INDEXES = docs/adr/index.toon docs/requirements-index.toon", recipe
+        )
+        self.assertIn("$(BOARD_INDEXES)", recipe.split("board-migrate:", 1)[1])
 
     def test_the_check_writes_no_file(self):
         """id: R-6"""
@@ -822,6 +838,69 @@ class ReqTest(unittest.TestCase):
         self.assertIn("$(origin OWNER)", text)
 
 
+roadmap = load("roadmap", HERE / "roadmap.py")
+
+
+class RoadmapTest(unittest.TestCase):
+    OLD = (
+        "# Roadmap\n\n| Id | Kind | Title | Proposal |\n| --- | --- | --- | --- |\n"
+        '| <a id="w-3"></a>W-3 | defect | Fix [ADR-0002](adr/ADR-0002.md): the port | '
+        "[P-1](proposals/P-1.md) |\n"
+        '| <a id="w-7"></a>W-7 | question | Which image? | |\n'
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        tree(self.root, {"docs/ROADMAP.md": self.OLD, "docs/ids.yaml": "W: 7\nP: 1\n"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_migrate_writes_one_file_for_each_row_and_deletes_the_table_and_the_counters(
+        self,
+    ):
+        """id: R-13"""
+        changed = roadmap.migrate(self.root)
+        self.assertEqual(
+            changed,
+            [
+                "docs/roadmap/W-3.md",
+                "docs/roadmap/W-7.md",
+                "docs/ROADMAP.md",
+                "docs/ids.yaml",
+            ],
+        )
+        self.assertFalse((self.root / "docs/ROADMAP.md").exists())
+        self.assertFalse((self.root / "docs/ids.yaml").exists())
+        text = (self.root / "docs/roadmap/W-3.md").read_text(encoding="utf-8")
+        self.assertEqual(
+            text,
+            '---\nid: W-3\ntitle: "Fix ADR-0002: the port"\nkind: defect\nproposals: [P-1]\n---\n',
+        )
+        self.assertEqual(ids.check(self.root), [])
+        self.assertEqual(roadmap.migrate(self.root), [])
+
+    def test_the_list_prints_the_roadmap_files_as_one_table(self):
+        """id: R-13"""
+        roadmap.migrate(self.root)
+        self.assertEqual(
+            roadmap.table(roadmap.rows(self.root)).splitlines()[2:],
+            [
+                "| W-3 | defect | Fix ADR-0002: the port | P-1 |",
+                "| W-7 | question | Which image? |  |",
+            ],
+        )
+
+    def test_req_prints_a_roadmap_file_with_its_kind_as_status(self):
+        """id: R-84"""
+        roadmap.migrate(self.root)
+        text, errors, code = req.run(self.root, status="question")
+        self.assertEqual(
+            (text, errors, code), ("W-7 | Which image? | docs/roadmap/W-7.md", [], 0)
+        )
+
+
 def history_text(
     status="started", review="The gates passed.", release="Not invoked yet."
 ):
@@ -849,10 +928,8 @@ class HistoryCloseTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.write(
-            "docs/ROADMAP.md",
-            "| Id | Title |\n| --- | --- |\n| W-3 | The close |\n| W-5 | Other work |\n",
-        )
+        self.write("docs/roadmap/W-3.md", "---\nid: W-3\nkind: feature\n---\n")
+        self.write("docs/roadmap/W-5.md", "---\nid: W-5\nkind: feature\n---\n")
         self.write("docs/proposals/P-4.md", "---\nid: P-4\n---\n")
         self.write(
             "docs/requirements/record.md",
@@ -890,13 +967,25 @@ class HistoryCloseTest(unittest.TestCase):
         self.assertIn(
             "The merge of the branch `task` into `main` ships this slice.", text
         )
-        self.assertNotIn("W-3", self.read("docs/ROADMAP.md"))
-        self.assertIn("W-5", self.read("docs/ROADMAP.md"))
+        self.assertFalse((self.root / "docs/roadmap/W-3.md").exists())
+        self.assertTrue((self.root / "docs/roadmap/W-5.md").exists())
         self.assertFalse((self.root / "docs/proposals/P-4.md").exists())
         self.assertEqual(
             self.read("build/history-closed.txt").split(),
-            [self.NAME, "docs/ROADMAP.md", "docs/proposals/P-4.md"],
+            [self.NAME, "docs/roadmap/W-3.md", "docs/proposals/P-4.md"],
         )
+
+    def test_close_deletes_the_row_of_an_old_roadmap_table(self):
+        """id: R-58"""
+        self.write(
+            "docs/ROADMAP.md",
+            "| Id | Title |\n| --- | --- |\n| W-3 | The close |\n| W-5 | Other work |\n",
+        )
+        self.write(self.NAME, history_text())
+        code, _ = self.close()
+        self.assertEqual(code, 0)
+        self.assertNotIn("W-3", self.read("docs/ROADMAP.md"))
+        self.assertIn("W-5", self.read("docs/ROADMAP.md"))
 
     def test_close_keeps_a_release_section_that_says_the_slice_does_not_ship(self):
         """id: R-58"""
@@ -914,7 +1003,7 @@ class HistoryCloseTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Review still `Not invoked yet.`", output)
         self.assertEqual(self.read(self.NAME), before)
-        self.assertIn("W-3", self.read("docs/ROADMAP.md"))
+        self.assertTrue((self.root / "docs/roadmap/W-3.md").exists())
 
     def test_close_writes_nothing_when_a_named_row_is_still_planned(self):
         """id: R-58"""

@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 
-ID = r"(?:ADR-\d{4}|H-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]-\d+)"
+ID = r"(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|ADR-\d{4}|[A-Z]-\d+)"
 TOKEN = re.compile(rf"(?<![A-Za-z0-9-]){ID}(?![A-Za-z0-9-])")
 WHOLE = re.compile(ID)
 LINKED_ID = re.compile(rf"\[({ID})\]\([^)\s]*\)")

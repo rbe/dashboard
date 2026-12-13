@@ -7,9 +7,10 @@ statement holds the word, and with FULL=1 the statement too.
 make req OWNER=record and make req STATUS=planned list the rows of one owner
 or one status. A filter combines with the others.
 
-The items are the rows of docs/requirements/<owner>.md and the ADRs of
-docs/adr/. An ADR has no owner, so a filter by owner lists rows only. An ADR
-holds its text after the frontmatter.
+The items are the rows of docs/requirements/<owner>.md, the ADRs of
+docs/adr/, and the roadmap files of docs/roadmap/. An ADR and a roadmap file
+have no owner, so a filter by owner lists rows only. They hold their text
+after the frontmatter. The status of a roadmap file is its kind.
 """
 
 import argparse
@@ -24,11 +25,11 @@ def sibling(name):
     return __import__(name)
 
 
-def adr_items(root):
-    """Each ADR as id, title, status, file, owner (empty), and statement."""
+def file_items(root, folder_name, status_key):
+    """Each document of a folder as id, title, status, file, owner (empty), and statement."""
     adr_index = sibling("adr_index")
     found = []
-    folder = root / "docs" / "adr"
+    folder = root / "docs" / folder_name
     paths = sorted(folder.glob("*.md")) if folder.is_dir() else []
     for path in paths:
         text = path.read_text(encoding="utf-8")
@@ -41,7 +42,7 @@ def adr_items(root):
             {
                 "id": data["id"],
                 "title": str(data.get("title", "")),
-                "status": str(data.get("status", "")),
+                "status": str(data.get(status_key, "")),
                 "file": path.relative_to(root).as_posix(),
                 "owner": "",
                 "statement": body,
@@ -51,7 +52,11 @@ def adr_items(root):
 
 
 def items(root):
-    return sibling("requirements_index").rows(root) + adr_items(root)
+    return (
+        sibling("requirements_index").rows(root)
+        + file_items(root, "adr", "status")
+        + file_items(root, "roadmap", "kind")
+    )
 
 
 def holds(item, word):

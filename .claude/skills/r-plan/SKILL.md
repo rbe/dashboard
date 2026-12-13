@@ -10,7 +10,7 @@ The general rules in `CLAUDE.md` apply.
 </purpose>
 
 <steps>
-1. Read the board: `docs/ROADMAP.md`, `docs/adr/index.toon`, `docs/requirements-index.toon`, `docs/skill-index.toon`, and the open files in `docs/proposals/`.
+1. Read the board: `make roadmap` (the files in `docs/roadmap/`), `docs/adr/index.toon`, `docs/requirements-index.toon`, `docs/skill-index.toon`, and the open files in `docs/proposals/`.
    If a file does not exist, skip it.
    For each row of `docs/requirements-index.toon` that names a part that the change touches, run `make req ID=<ids>`.
    If the index names an ADR that this slice can change, read that ADR.

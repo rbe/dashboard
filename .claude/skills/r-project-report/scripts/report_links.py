@@ -3,12 +3,11 @@
 
 import re
 
-ID = r"(?:ADR-\d{4}|H-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]-\d+)"
+ID = r"(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|ADR-\d{4}|[A-Z]-\d+)"
 TOKEN = re.compile(rf"(?<![A-Za-z0-9-]){ID}(?![A-Za-z0-9-])")
 LINKED_ID = re.compile(rf"\[({ID})\]\([^)\s]*\)")
 CODE = re.compile(r"(`+)(?:.+?)(?<!`)\1(?!`)")
-TABLES = {"W": "ROADMAP.md"}
-FILES = {"ADR": "adr", "H": "history", "P": "proposals"}
+FILES = {"ADR": "adr", "H": "history", "P": "proposals", "W": "roadmap"}
 
 
 def source(ident: str, path: str = "") -> str:
@@ -20,8 +19,6 @@ def source(ident: str, path: str = "") -> str:
     prefix = ident.split("-", 1)[0]
     if prefix == "R" and path:
         return f"../{path}#{ident.lower()}"
-    if prefix in TABLES:
-        return f"../docs/{TABLES[prefix]}#{ident.lower()}"
     return f"../docs/{FILES.get(prefix, 'history')}/{ident}.md"
 
 

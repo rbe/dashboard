@@ -226,10 +226,16 @@ PUBLISH_PREPARE ?= if ! podman image inspect "$(LOCAL_IMAGE)" >/dev/null 2>&1; t
 	  podman load -i "build/image/$(NAME)-image.tar"; \
 	fi
 
-.PHONY: image image-ci publish-container multiarch-host
+.PHONY: image image-ci publish-container multiarch-host _container-image
 
+# image and pod-test write their output to build/logs/<target>.log, as the
+# gates of contract.mk do (LOG_RUN). On this machine the terminal shows one
+# line when the target passes, and the end of the log when it fails.
 # help-group: Delivery
 image: ## Build the image
+	+@$(call LOG_RUN,image,_container-image)
+
+_container-image:
 	@set -eu; \
 	case "$(IMAGE)" in \
 	  ghcr.io//*|"") printf '%s\n' "image: set OWNER (the GitHub owner) or IMAGE before the include." >&2; exit 1 ;; \
@@ -315,15 +321,18 @@ _publish-container:
 # pod-test starts the image and the members of POD_MEMBERS_CMD in the pod
 # POD_TEST_POD, waits for SMOKE_PATH when it is set, and runs POD_TEST_CMD
 # in POD_TEST_IMAGE inside the pod. It removes the pod on every exit.
-.PHONY: pod-test
+.PHONY: pod-test _container-pod-test
 ifneq ($(strip $(value POD_TEST_CMD)),)
 POD_TESTS = $(THIS_MAKE) --no-print-directory pod-test
 CONTAINER_GATES += integration
 endif
 
-pod-test: POD = $(POD_TEST_POD)
 # help-group: Delivery
-pod-test: image ## Run POD_TEST_CMD against the image and its members in a test pod, then remove the pod
+pod-test: ## Run POD_TEST_CMD against the image and its members in a test pod, then remove the pod
+	+@$(call LOG_RUN,pod-test,_container-pod-test)
+
+_container-pod-test: POD = $(POD_TEST_POD)
+_container-pod-test: image
 	@set -eu; \
 	test -n '$(strip $(value POD_TEST_CMD))' || { printf '%s\n' "pod-test: set POD_TEST_CMD before the include." >&2; exit 1; }; \
 	trap 'podman pod rm -f "$(POD)" >/dev/null 2>&1 || true' EXIT; \

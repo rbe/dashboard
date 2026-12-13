@@ -4,7 +4,7 @@
 
 `make toon` writes `docs/requirements-index.toon` and `docs/skill-index.toon` in the skill collection, and `docs/adr/index.toon` and the skill index in a product repository.
 
-Git holds the indexes. An agent then reads them in every environment, also where Make or Podman cannot run. `make toon-check` writes nothing and fails when a committed index differs from the text that `make toon` writes. `board-check` runs it, so `make test` and CI fail on an old index.
+Git holds the skill index. It changes only when the installed skills change, so an agent reads it in every environment without a run. Git does not hold `docs/adr/index.toon` and `docs/requirements-index.toon`: the header line of each holds the row count, so two branches that each add an ADR would always conflict there. `make setup` writes them, and an agent runs `make toon` before it reads them. `TOOLS=host make toon` runs where Podman cannot. `make toon-check` writes nothing and fails when the skill index differs from the text that `make toon` writes. `board-check` runs it, so `make test` and CI fail on an old skill index.
 
 | File | Columns | What it lists |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Git holds the indexes. An agent then reads them in every environment, also where
 - A repository that keeps `docs/requirements/` and no `docs/adr/` gets `docs/requirements-index.toon` and the skill index. `make toon` does not create `docs/adr/` there.
 - A product repository with no ADR still gets an `docs/adr/index.toon` that holds only the header.
 - If a repository has an ADR file and `docs/requirements/`, `make toon` writes the ADR index.
-- `project.mk` and `sdlc.mk` include `.claude/skills/r-record/index.mk`. A Makefile that includes one of them has the targets `toon`, `toon-check`, `ids`, `id`, `id-raise`, `req`, `links`, and `links-check`.
+- `project.mk` and `sdlc.mk` include `.claude/skills/r-record/index.mk`. A Makefile that includes one of them has the targets `toon`, `toon-check`, `ids`, `id`, `roadmap`, `board-migrate`, `req`, `links`, and `links-check`.
 - `make setup` runs `toon` first when that include is present.
 - `toon` and `ids` call `$(PYTHON)` from `r-project-setup`. `make ids` checks ids and writes no index.
 
@@ -29,8 +29,8 @@ Git holds the indexes. An agent then reads them in every environment, also where
 
 ## Why `make toon-check` fails
 
-- ADR frontmatter, a file of `docs/requirements/`, or the set of installed skills changed, and nobody ran `make toon`. Run it and commit the indexes.
-- Someone edited an index by hand.
+- The set of installed skills changed, and nobody ran `make toon`. Run it and commit the skill index.
+- Someone edited the skill index by hand.
 
 ## Why `make toon` fails
 
