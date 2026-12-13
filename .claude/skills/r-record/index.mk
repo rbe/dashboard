@@ -12,6 +12,8 @@
 #   make req ID="R-45 R-75"
 #   make req Q=podman FULL=1
 #   make req OWNER=record STATUS=planned
+#   make history-close
+#   make history-check
 #
 # req prints the requirement rows and the ADRs that a question needs, so
 # an agent reads one row and not a whole file. ID prints each named item
@@ -44,7 +46,7 @@ ifndef PYTHON
 include $(RECORD_DIR)../r-project-setup/podman-python.mk
 endif
 
-.PHONY: toon toon-check ids id id-raise req links links-check board-check
+.PHONY: toon toon-check ids id id-raise req links links-check board-check history-close history-check
 
 # help-group: Board
 toon: ## Write the ADR or requirements index, and the skill index
@@ -85,6 +87,30 @@ links: ## Write a link for each id in the documents under docs/
 
 links-check: ## Fail when an id in a document is not a link
 	$(PYTHON) "$(RECORD_DIR)scripts/links.py" check
+
+# history-close and history-check read the history files that the branch
+# adds or changes: the diff against DIFF_BASE of tools.mk and each
+# untracked file under docs/history/. Without tools.mk the base is HEAD.
+# history-close does the steps of close mode that need no judgement
+# (references/close.md), and pull-request of r-github-pipeline runs it
+# before it opens the pull request. history-check fails while one of the
+# files is not closed. The base and the branch come from Git on the host,
+# because the Python image may have no Git.
+HISTORY_BASE = $(or $(DIFF_BASE),git rev-parse -q --verify HEAD)
+HISTORY_FILES = base=$$($(HISTORY_BASE)); \
+	files=$$({ git diff --name-only --diff-filter=AM "$$base" -- docs/history/ 2>/dev/null; \
+	  git ls-files --others --exclude-standard -- docs/history/; } | grep '^docs/history/H-.*\.md$$' | sort -u || true)
+
+history-close: ## Close each history file that the branch adds or changes: status, Release section, roadmap rows, proposals
+	@set -eu; \
+	$(HISTORY_FILES); \
+	branch=$$(git rev-parse --abbrev-ref HEAD); \
+	$(PYTHON) "$(RECORD_DIR)scripts/history.py" close --branch "$$branch" --default-branch "$(or $(DEFAULT_BRANCH),main)" $$files
+
+history-check: ## Fail while a history file that the branch adds or changes is not closed
+	@set -eu; \
+	$(HISTORY_FILES); \
+	$(PYTHON) "$(RECORD_DIR)scripts/history.py" check $$files
 
 # The board checks in one target. make test runs it, so the gates and CI
 # fail on a repeated id, an id above its counter, and an id that is not a
