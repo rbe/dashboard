@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import http from 'node:http'
 import https from 'node:https'
 import path from 'node:path'
 import { handleDashboardApi } from './dashboard-api.mjs'
@@ -90,24 +89,13 @@ function refuseWithoutToken(req, res, token) {
   return true
 }
 
-function createListener({ plain, cert, key }, handler) {
-  if (plain) return http.createServer(handler)
+function createListener({ cert, key }, handler) {
   if (cert == null || key == null) throw new Error('Missing TLS certificate')
   return https.createServer({ cert, key }, handler)
 }
 
-export function startServer({
-  host,
-  port,
-  readAsset,
-  store,
-  cert,
-  key,
-  plain = false,
-  token = null,
-  version = '0.0.0',
-}) {
-  const server = createListener({ plain, cert, key }, (req, res) => {
+export function startServer({ host, port, readAsset, store, cert, key, token = null, version = '0.0.0' }) {
+  const server = createListener({ cert, key }, (req, res) => {
     const pathname = requestPathname(req.url)
     if (!pathname) {
       sendJson(res, 400, { error: 'bad-request' })
