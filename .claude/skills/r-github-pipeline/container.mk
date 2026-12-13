@@ -26,7 +26,9 @@
 #   SMOKE_CMD     the one check that the image runs. A non-zero exit
 #                 fails build. Default: when SMOKE_PATH is set, the
 #                 HTTP smoke check below, else run the image with
-#                 SMOKE_ARGS
+#                 SMOKE_ARGS. image-ci writes the output of the check
+#                 to build/logs/smoke.log and prints the log only when
+#                 the check fails
 #   SMOKE_ARGS    arguments of that run, such as --help
 #   SMOKE_PATH    the API path of a web image. The HTTP smoke check
 #                 starts the image detached as NAME-smoke with
@@ -64,9 +66,9 @@
 #   LAUNCH_PREPARE  one line of shell that the launcher runs before
 #                 podman, such as $$(GH_TOKEN_LAUNCH) of sdlc.mk, which
 #                 exports GH_TOKEN from the keyring of the host. Default empty
-#   PORT          the port inside the container: 8443 for https (the
-#                 default), 8080 for http. Both are above 1024, so the
-#                 image needs no root user to bind it
+#   PORT          the port inside the container, 8443 by default. Every
+#                 project serves https only. The port is above 1024, so
+#                 the image needs no root user to bind it
 #   HOST_PORT     the port of the host that run and the launcher bind.
 #                 No default: each project takes its own port from
 #                 references/ports.md, so no two projects share one.
@@ -177,13 +179,13 @@ POD_TEST_POD ?= $(NAME)-test-pod
 define SMOKE_HTTP_CMD
 name=$(NAME)-smoke; \
 podman rm -f "$$name" >/dev/null 2>&1 || true; \
-podman run -d --name "$$name" -e PORT=$(PORT) $(SMOKE_RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
+podman run -d --quiet --name "$$name" -e PORT=$(PORT) $(SMOKE_RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
 ok=0; i=0; \
 while [ "$$i" -lt 30 ]; do \
-  if podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
+  if podman run --rm --quiet --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
   i=$$((i + 1)); sleep 1; \
 done; \
-if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! podman run --rm --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)/" 2>/dev/null | grep -qF '$(SMOKE_PAGE_NEEDLE)'; then ok=0; printf '%s\n' 'smoke: the page / lacks SMOKE_PAGE_NEEDLE' >&2; fi; \
+if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! podman run --rm --quiet --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)/" 2>/dev/null | grep -qF '$(SMOKE_PAGE_NEEDLE)'; then ok=0; printf '%s\n' 'smoke: the page / lacks SMOKE_PAGE_NEEDLE' >&2; fi; \
 if [ "$$ok" != 1 ]; then podman logs "$$name" >&2 || true; fi; \
 podman rm -f "$$name" >/dev/null 2>&1 || true; \
 test "$$ok" = 1
@@ -199,7 +201,7 @@ printf '%s\n' "$$members" | while read -r name image; do \
     continue; \
   fi; \
   $(POD_MEMBER_PREPARE); \
-  podman run -d --pod "$(POD)" --name "$(POD)-$$name" $(POD_MEMBER_ARGS) "$$image" >/dev/null || exit 1; \
+  podman run -d --quiet --pod "$(POD)" --name "$(POD)-$$name" $(POD_MEMBER_ARGS) "$$image" >/dev/null || exit 1; \
   printf '%s\n' "pod: $$name started from $$image"; \
 done
 endef
@@ -207,12 +209,12 @@ endef
 define POD_TEST_WAIT
 ok=0; i=0; \
 while [ "$$i" -lt 30 ]; do \
-  if podman run --rm --pod "$(POD)" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
+  if podman run --rm --quiet --pod "$(POD)" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
   i=$$((i + 1)); sleep 1; \
 done; \
 if [ "$$ok" != 1 ]; then podman logs "$(POD)-$(NAME)" >&2 || true; printf '%s\n' "pod-test: the image did not answer $(SMOKE_PATH)" >&2; exit 1; fi
 endef
-SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm "$(LOCAL_IMAGE)" $(SMOKE_ARGS))
+SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm --quiet "$(LOCAL_IMAGE)" $(SMOKE_ARGS))
 IMAGE_CONTEXT ?= .
 IMAGE_PREPARE ?= true
 PLATFORMS ?= linux/amd64,linux/arm64
@@ -223,7 +225,7 @@ MULTIARCH_PACKAGES ?= qemu-user-binfmt
 MULTIARCH_PACKAGES_FALLBACK ?= qemu-user-static binfmt-support
 PUBLISH_PREPARE ?= if ! podman image inspect "$(LOCAL_IMAGE)" >/dev/null 2>&1; then \
 	  test -f "build/image/$(NAME)-image.tar"; \
-	  podman load -i "build/image/$(NAME)-image.tar"; \
+	  podman load -q -i "build/image/$(NAME)-image.tar"; \
 	fi
 
 .PHONY: image image-ci publish-container multiarch-host _container-image
@@ -250,11 +252,17 @@ _container-image:
 image-ci: ## Build the image, run the smoke check, save the image tar
 	@set -eu; \
 	$(THIS_MAKE) --no-print-directory image; \
-	$(SMOKE_CMD); \
+	mkdir -p build/logs; \
+	if ! ( $(SMOKE_CMD) ) > build/logs/smoke.log 2>&1; then \
+	  cat build/logs/smoke.log >&2; \
+	  printf '%s\n' "smoke: failed. Log: build/logs/smoke.log" >&2; \
+	  exit 1; \
+	fi; \
+	printf '%s\n' "smoke: passed. Log: build/logs/smoke.log ($$(wc -l < build/logs/smoke.log | tr -d ' ') lines)"; \
 	$(if $(filter 1,$(INSTALL_LAUNCHER)),$(THIS_MAKE) --no-print-directory launcher-check;) \
 	mkdir -p build/image build/summaries; \
 	rm -f "build/image/$(NAME)-image.tar"; \
-	podman save -o "build/image/$(NAME)-image.tar" "$(LOCAL_IMAGE)"; \
+	podman save -q -o "build/image/$(NAME)-image.tar" "$(LOCAL_IMAGE)"; \
 	printf '# build\n\nImage %s saved.\n' "$(LOCAL_IMAGE)" > build/summaries/build.md
 
 publish-container: ## Match CI: push the version, and latest on the default branch
@@ -339,10 +347,10 @@ _container-pod-test: image
 	podman pod rm -f "$(POD)" >/dev/null 2>&1 || true; \
 	$(RUN_PREPARE); \
 	podman pod create --name "$(POD)" >/dev/null; \
-	podman run -d --pod "$(POD)" --name "$(POD)-$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
+	podman run -d --quiet --pod "$(POD)" --name "$(POD)-$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
 	$(if $(strip $(POD_MEMBERS_CMD)),$(POD_START_MEMBERS); ) \
 	$(if $(strip $(SMOKE_PATH)),$(POD_TEST_WAIT); ) \
-	podman run --rm --pod "$(POD)" -v "$(CURDIR)":/work:Z -w /work -e APP_URL=https://127.0.0.1:$(PORT) $(POD_TEST_ARGS) "$(POD_TEST_IMAGE)" $(POD_TEST_CMD)
+	podman run --rm --quiet --pod "$(POD)" -v "$(CURDIR)":/work:Z -w /work -e APP_URL=https://127.0.0.1:$(PORT) $(POD_TEST_ARGS) "$(POD_TEST_IMAGE)" $(POD_TEST_CMD)
 
 # run and stop exist when the project sets RUN_IMAGE = 1 before the
 # include. A project with its own run and stop leaves RUN_IMAGE unset.
@@ -356,13 +364,13 @@ run: check-host-port image ## Run the image in the pod POD on https://127.0.0.1:
 	$(RUN_PREPARE); \
 	if [ -n "$(RUN_INTERACTIVE)" ]; then \
 	  podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
-	  podman run --rm -it --name "$(NAME)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" $(ARGS); \
+	  podman run --rm --quiet -it --name "$(NAME)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" $(ARGS); \
 	  exit 0; \
 	fi; \
 	podman pod rm -f "$(POD)" >/dev/null 2>&1 || true; \
 	podman rm -f "$(NAME)" >/dev/null 2>&1 || true; \
 	podman pod create --name "$(POD)" -p "$(RUN_BIND):$(HOST_PORT):$(PORT)" >/dev/null; \
-	podman run -d --pod "$(POD)" --name "$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" $(ARGS) >/dev/null; \
+	podman run -d --quiet --pod "$(POD)" --name "$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" $(ARGS) >/dev/null; \
 	$(if $(strip $(POD_MEMBERS_CMD)),$(POD_START_MEMBERS); ) \
 	printf '%s\n' "$(NAME) at https://$(RUN_BIND):$(HOST_PORT)"
 
@@ -435,7 +443,7 @@ launcher-check: ## Run the launcher under bash 3.2, the sh of macOS, with a stan
 	$(THIS_MAKE) --no-print-directory install PREFIX="$$dir" DESTDIR= >/dev/null; \
 	printf '%s\n' '#!/bin/sh' 'case "$$1" in image) exit 0 ;; esac' 'echo "podman $$*"' > "$$dir/fake/podman"; \
 	chmod 755 "$$dir/fake/podman"; \
-	out=$$(podman run --rm -v "$$dir:/check:ro,Z" -e HOME=/tmp \
+	out=$$(podman run --rm --quiet -v "$$dir:/check:ro,Z" -e HOME=/tmp \
 	  -e PATH=/check/fake:/usr/local/bin:/usr/bin:/bin $(BASH32_IMAGE) \
 	  bash --posix "/check/bin/$(IMAGE_NAME)" --version 2>&1) || { \
 	  printf '%s\n' "$$out" >&2; \

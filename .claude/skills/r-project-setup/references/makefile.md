@@ -42,7 +42,8 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `skills-bump` | Always | Moves the `ref` of `rbe/ralfskills` in `apm.yml` to the newest `vMAJOR.MINOR.PATCH` tag, found with `git ls-remote --tags --refs` on `SKILLS_REPO_URL`, and runs `apm install --force`. `SKILLS_TAG` names a tag in place of the newest. Prints the old and the new tag. If the pin is current, it changes nothing |
 | `apm` | Always | Runs any other APM command: `make apm ARGS='...'` |
 | `py` | Always | Runs Python in Podman: `make py ARGS='...'` |
-| `project-report` | When that skill is installed | Writes `build/project-report.md`, and `build/project-gaps.md` with only the gap lists |
+| `project-report` | When that skill is installed | Writes `build/project-report.md`, and `build/project-gaps.md` with only the gap lists. Runs only when the owner asks for the report |
+| `project-gaps` | When that skill is installed | Writes only `build/project-gaps.md`, the gap lists that the skills read |
 | `docs` | Only when the repository renders docs | Runs `DOCS_CMD`. The default writes one HTML file for each Markdown file under `docs/`, an `index.html`, and `build/summaries/docs.md` |
 | `login` | Only when an image is published | Reads `REGISTRY_USER` and `REGISTRY_TOKEN` and runs `podman login` on `REGISTRY` |
 

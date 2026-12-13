@@ -40,11 +40,11 @@ KCOV_BATS ?= $(BATS_MOUNT)/opt/bats/bin/bats
 KCOV_ROOT ?= /work
 SHELL_OPTS ?= --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) -e HOME=/tmp -e CI \
 	-v "$(CURDIR)":/work:Z -w /work
-SHFMT ?= podman run $(SHELL_OPTS) $(SHFMT_IMAGE)
-SHELLCHECK ?= podman run $(SHELL_OPTS) $(SHELLCHECK_IMAGE) shellcheck
-BATS ?= podman run $(SHELL_OPTS) $(BATS_IMAGE)
-SHELL_BASH ?= podman run $(SHELL_OPTS) --entrypoint bash $(BATS_IMAGE)
-KCOV ?= podman run $(SHELL_OPTS) --mount type=image,source=$(BATS_IMAGE),destination=$(BATS_MOUNT) $(KCOV_IMAGE) kcov
+SHFMT ?= podman run --quiet $(SHELL_OPTS) $(SHFMT_IMAGE)
+SHELLCHECK ?= podman run --quiet $(SHELL_OPTS) $(SHELLCHECK_IMAGE) shellcheck
+BATS ?= podman run --quiet $(SHELL_OPTS) $(BATS_IMAGE)
+SHELL_BASH ?= podman run --quiet $(SHELL_OPTS) --entrypoint bash $(BATS_IMAGE)
+KCOV ?= podman run --quiet $(SHELL_OPTS) --mount type=image,source=$(BATS_IMAGE),destination=$(BATS_MOUNT) $(KCOV_IMAGE) kcov
 # Host mode (TOOLS=host of podman-python.mk): the same tools run from
 # PATH. It replaces the values that the project set before the include.
 ifeq ($(value TOOLS),host)

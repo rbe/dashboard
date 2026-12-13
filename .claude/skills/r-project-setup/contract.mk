@@ -39,7 +39,7 @@ DOCS_SOURCE ?= docs
 DOCS_OUT ?= build/docs
 DOCS_OPTIONS ?=
 
-.PHONY: setup build test project-report editorconfig format format-fix lint integration coverage gates gates-check git-hooks
+.PHONY: setup build test project-report project-gaps editorconfig format format-fix lint integration coverage gates gates-check git-hooks
 .PHONY: _contract-setup _contract-build _contract-test _contract-editorconfig _contract-format _contract-format-fix _contract-lint _contract-integration _contract-coverage
 
 # Each target that an agent runs writes all its output to
@@ -279,6 +279,10 @@ else
 	$(PROJECT_REPORT_CMD) > build/project-report.md.tmp || { rm -f build/project-report.md.tmp; exit 1; }
 	mv build/project-report.md.tmp build/project-report.md
 endif
+
+project-gaps: ## Write only the gap lists of the report
+	@printf '%s\n' "project-gaps: stub. Install r-project-report. It writes build/project-gaps.md." >&2
+	@exit 1
 endif
 
 # Set RENDER_DOCS=1 only when this repository renders docs. A project that

@@ -21,7 +21,7 @@ GH_MK := 1
 GH_VERSION ?= 2.89.0
 GH_BASE_IMAGE ?= docker.io/library/alpine:3.22
 GH_IMAGE ?= localhost/sdlc-gh:$(GH_VERSION)
-GH = podman run --rm -e GH_TOKEN -e GITHUB_TOKEN -e GH_HOST -e GITHUB_RUN_ID $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(GH_IMAGE)
+GH = podman run --rm --quiet -e GH_TOKEN -e GITHUB_TOKEN -e GH_HOST -e GITHUB_RUN_ID $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(GH_IMAGE)
 # Host mode (TOOLS=host of r-project-setup): gh runs from PATH, and
 # gh-image builds nothing.
 ifeq ($(value TOOLS),host)
@@ -76,12 +76,19 @@ gh-image: ## Build the image of the GitHub CLI, once
 	@set -eu; \
 	if [ "$(TOOLS)" = host ]; then exit 0; fi; \
 	if podman image exists "$(GH_IMAGE)"; then exit 0; fi; \
+	mkdir -p build/logs; \
 	printf '%s\n' \
 	  'FROM $(GH_BASE_IMAGE)' \
 	  'ARG GH_VERSION' \
 	  'RUN set -eu; case "$$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "gh-image: no GitHub CLI for $$(uname -m)" >&2; exit 1 ;; esac; name="gh_$${GH_VERSION}_linux_$${arch}"; wget -q -O /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v$${GH_VERSION}/$${name}.tar.gz"; tar -xzf /tmp/gh.tar.gz -C /tmp; mv "/tmp/$${name}/bin/gh" /usr/local/bin/gh; rm -r /tmp/gh.tar.gz "/tmp/$${name}"' \
 	  'ENTRYPOINT ["gh"]' \
-	| podman build $(PODMAN_NET_ARGS) --build-arg GH_VERSION="$(GH_VERSION)" -t "$(GH_IMAGE)" -f - . >&2
+	| podman build $(PODMAN_NET_ARGS) --build-arg GH_VERSION="$(GH_VERSION)" -t "$(GH_IMAGE)" -f - . \
+	  $(if $(filter 1,$(LOG_QUIET)),$(GH_IMAGE_TO_LOG),>&2)
+
+# Outside CI, the build of gh-image writes its output to
+# build/logs/gh-image.log and prints one line. A failure prints the end of
+# that log.
+GH_IMAGE_TO_LOG = > build/logs/gh-image.log 2>&1 || { tail -n $(or $(LOG_TAIL),40) build/logs/gh-image.log >&2; printf '%s\n' "gh-image: the build failed. Log: build/logs/gh-image.log" >&2; exit 1; }; printf '%s\n' "gh-image: $(GH_IMAGE) built. Log: build/logs/gh-image.log" >&2
 
 
 # help-group: Delivery

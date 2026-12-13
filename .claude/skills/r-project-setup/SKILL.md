@@ -54,7 +54,7 @@ This skill owns the Make contract: the Makefile, the standard targets, `CLAUDE.m
 6. `coverage` writes its report through diff-cover, and `COVERAGE_CMD` also writes the coverage map. The language skill names the coverage tool. The diff is the branch against `DEFAULT_BRANCH`. `coverage` and `test-changed` fail until the first unit test exists.
 7. `test-changed` selects the tests from the coverage of the files in the diff, not from a hand-kept list.
 8. Each test follows the test rules of `r-record`.
-9. When `r-project-report` is installed, `make project-report` writes its file.
+9. When `r-project-report` is installed, `make project-gaps` writes its file.
 </checks>
 
 <rules>
@@ -67,6 +67,7 @@ This skill owns the Make contract: the Makefile, the standard targets, `CLAUDE.m
 - The project includes the installed `project.mk`. Do not keep a copy at the repository root or elsewhere.
 - If the Makefile lacks the include of `project.mk` or `sdlc.mk`, run `make -f .claude/skills/<skill>/<file>.mk <target>`.
 - Podman: `make build` and `make test` call Podman. `make run` exists only where a language template defines it. A recipe calls `git`, `podman`, and the tools of POSIX `sh`, such as `sed`, `awk`, `grep`, `find`, and `tar`. `setup` runs `make doctor`, then `SETUP_CMD`.
+- A `podman run` of a tool image has `--quiet`, so a pull prints no progress lines. [R-2026-12-13-3u4](../../../apm_modules/rbe/ralfskills/docs/requirements/project-setup.md#r-2026-12-13-3u4) holds the rule.
 - Host mode: with `TOOLS=host`, each command variable runs its tool from `PATH` in place of Podman. `make host-tools` installs the pinned shared tools. A command variable of a project uses `$(PYTHON)`, `$(RUFF)`, `$(COVERAGE_PYTHON)`, `$(NODE)`, `$(GO)`, `$(GRADLE_RUN)`, `$(SHFMT)`, or `$(BATS)`, not a literal `podman run`, so host mode reaches it. To add `-e`, `-v`, or a user to a runner, set `PYTHON_RUN_ARGS`, `NODE_RUN_ARGS`, `NODE_WORKDIR`, `NODE_USER`, `GRADLE_RUN_ARGS`, or `TOOL_RUN_ARGS`, and keep the runner. `$(PODMAN_SOCKET_ARGS)` there gives a runner the Podman socket, after `make podman-socket`. A project with `tools/Containerfile` has one tool image for every language: `$(TOOL_IMAGE)`, built by `$(TOOL_IMAGE_ENSURE)`. To run another program of the Python image, use `$(PYTHON_RUN)`.
 - Make 3.81 recipes: the system `make` stays GNU Make 3.81, also on macOS. Use no `.ONESHELL` and no Make 4 function (`$(file ...)`, `$(guile ...)`, `!=`). Each recipe line is one POSIX shell, joined with backslashes. A shell `$` is `$$`. The recipe is the command; add no shell-script wrapper.
 </rules>
