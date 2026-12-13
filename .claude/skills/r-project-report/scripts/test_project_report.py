@@ -869,7 +869,7 @@ class GeneralRulesTest(unittest.TestCase):
             section = text[text.index("\n## Agents\n") :]
             section = section[: section.index("\n## Communication contract\n")]
             for phrase in (
-                "Fable or Opus",
+                "That model is Opus, and Fable only when the owner asks for Fable.",
                 "Sonnet implements normal work.",
                 "Haiku implements mechanical work.",
                 "re-checks each claim of an agent",
@@ -1108,6 +1108,46 @@ class ProjectReportTest(unittest.TestCase):
             )
             self.assertNotIn("ADR-0001](../docs/adr/ADR-0001.md) (adr)", gap)
             self.assertIn("Hand-editing this file is a defect.", text)
+
+    def test_the_gaps_file_holds_only_the_gap_lists(self):
+        """id: R-207"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.sample(root)
+            text = project_report.build_gaps(root)
+            self.assertTrue(text.startswith("# Project gaps\n"))
+            for heading in (
+                "### Ids with no test",
+                "### Tests with no id",
+                "### Tests whose id is not a requirement",
+            ):
+                self.assertIn(heading, text)
+            self.assertIn("[R-1](../docs/requirements/core.md#r-1) (requirement)", text)
+            self.assertNotIn("test_listens_on_localhost", text)
+            self.assertNotIn("### Roadmap", text)
+            self.assertNotIn("R-2", text)
+
+    def test_the_reviews_count_the_tests_and_the_map_names_them_once(self):
+        """id: R-207"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.sample(root)
+            text, errors = project_report.build(root)
+            self.assertEqual(errors, [])
+            self.assertEqual(text.count("test_listens_on_localhost"), 1)
+            self.assertIn("Proved by: 1 test.", text)
+
+    def test_project_report_writes_the_report_and_the_gaps_file(self):
+        """id: R-207"""
+        report = (ROOT / "skills" / "r-project-report" / "report.mk").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "$(PROJECT_REPORT_CMD) --gaps > build/project-gaps.md.tmp", report
+        )
+        self.assertIn("mv build/project-gaps.md.tmp build/project-gaps.md", report)
+        review = (ROOT / "skills" / "r-review" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("build/project-gaps.md", review)
 
     def test_a_requirement_row_beside_the_adrs_is_a_requirement_a_test_can_name(self):
         """id: R-67"""
@@ -3038,6 +3078,7 @@ HELP_GROUP_OF = {
     "workflow-sync": "Delivery",
     "run": "Delivery",
     "stop": "Delivery",
+    "pod-test": "Delivery",
     "apm": "Tools",
     "gh-image": "Tools",
     "gh-token": "Tools",
@@ -3055,6 +3096,7 @@ HELP_GROUP_OF = {
     "install": "Delivery",
     "uninstall": "Delivery",
     "launcher-check": "Delivery",
+    "all": "Delivery",
 }
 TARGET_WITH_HELP = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*):.*## ")
 

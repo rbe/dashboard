@@ -62,8 +62,13 @@ done; \
 if [ -n "$$staged" ] && ! git diff --cached --quiet -- $$staged; then \
   ids=$$(printf '%s\n' $$staged | sed -n 's|^docs/history/\(.*\)\.md$$|\1|p' | paste -sd ' ' -); \
   git commit -q -m "Close the task of $${ids:-the branch}" -- $$staged; \
-  if git remote get-url origin >/dev/null 2>&1; then git push -q -u origin "$$branch"; fi; \
 fi,:)
+endef
+
+# SDLC_PUSH_BRANCH pushes the branch to origin, with or without a close
+# commit, so that GitHub knows the head of the pull request.
+define SDLC_PUSH_BRANCH
+if git remote get-url origin >/dev/null 2>&1; then git push -q -u origin "$$branch"; fi
 endef
 
 # help-group: Tools
@@ -85,6 +90,7 @@ pull-request: ## Close the task of the branch, then open a pull request from it 
 	$(SDLC_GH_REPO); \
 	$(SDLC_BRANCH); \
 	$(SDLC_CLOSE_HISTORY); \
+	$(SDLC_PUSH_BRANCH); \
 	$(THIS_MAKE) --no-print-directory gh-image; \
 	open=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(DEFAULT_BRANCH)&state=open" --jq '.[0].html_url // empty'); \
 	if [ -n "$$open" ]; then echo "$$open"; exit 0; fi; \

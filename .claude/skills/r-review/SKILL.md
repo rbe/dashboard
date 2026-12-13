@@ -15,8 +15,8 @@ The general rules in `CLAUDE.md` apply.
 3. Run `make gates` once. It runs `make editorconfig`, `make format`, `make lint`, `make test`, `make integration`, and `make coverage`, and writes the stamp `build/gates.ok` only when all six pass. With `TOOLS=host`, it skips a gate of `CONTAINER_GATES` and lists it in `build/gates.skipped`. Write the result of each gate into the Review section, and a skipped gate as not run, with CI as its check.
 4. Check each test of the change against the test-id rule in `r-record`. If a test has an id in a path, stop.
 5. Check the change against each rule under "Gates" in the general rules, and compare the code with the pattern that `r-plan` named. A break of a rule is a finding. Code that ignores the pattern is a finding. Write the method rule, the name rule, and the pattern as one check.
-6. Run `make project-report` as steps 1 and 2 of `r-project-report` say. Stop also if a person edited `build/project-report.md`.
-7. Read the list of ids with no test in `build/project-report.md`. If an ADR or a requirement row in force states behaviour of the code and has no test, write a finding. If the ADR or the row is a rule about how to work, write it under what was left alone.
+6. Run `make project-report` as steps 1 and 2 of `r-project-report` say. Stop also if a person edited `build/project-report.md` or `build/project-gaps.md`.
+7. Read the list of ids with no test in `build/project-gaps.md`. If an ADR or a requirement row in force states behaviour of the code and has no test, write a finding. If the ADR or the row is a rule about how to work, write it under what was left alone.
 8. Run `make links-check`. An id in a document that is not a link is a finding. `make links` fixes it.
 9. Read `build/coverage/diff.md`. A repository-wide percentage that the change gives as its result is a finding.
 10. If the repository has a CI workflow, read each workflow step. A `run:` step that is not `make <target>` is a finding. A step that runs `make test-changed` is a finding, because `test-changed` is not a CI target.

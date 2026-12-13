@@ -6,13 +6,14 @@ description: Generates the project report from the board and the tests. Use when
 The general rules in `CLAUDE.md` apply.
 
 <purpose>
-`make project-report` writes `build/project-report.md`. The file has three sections, so that `r-review` reads one file: the requirements-to-tests map, the architecture review, and the development review.
+`make project-report` writes `build/project-report.md` and `build/project-gaps.md`. The report has three sections: the requirements-to-tests map, the architecture review, and the development review. The map is the one place that names the tests of an id. The gap file holds only the ids with no test, the tests with no id, and the tests whose id is not a requirement, so that an agent reads a short file.
 </purpose>
 
 <steps>
 1. Run `make project-report`. If the target fails, stop. If the output names a test file with no id, read `references/report-contents.md`.
-2. Read `build/project-report.md`. If the requirements map, the architecture review, or the development review is missing, stop.
-3. Report each id that the map lists with no test. `r-review` says whether that rule needs a test.
+2. Run `grep -c '^## ' build/project-report.md`. If the result is not 3, a section is missing: stop.
+3. Read `build/project-gaps.md`. Report each id that it lists with no test. `r-review` says whether that rule needs a test.
+4. Search `build/project-report.md` with `grep` only for a line that a question needs, such as the tests of one id. Do not read the whole file.
 </steps>
 
 <rules>
