@@ -34,13 +34,17 @@ test-ids: ## Fail when a test has no id, or names an id that is no rule
 
 board-check: test-ids
 
-# Generated. Hand-editing build/project-report.md is a defect.
+# Generated. Hand-editing build/project-report.md or build/project-gaps.md
+# is a defect. build/project-gaps.md holds only the three gap lists, so that
+# r-review reads a short file and not the whole report.
 # help-group: Board
-project-report: ## Write the requirements map and the reviews
+project-report: ## Write the requirements map and the reviews, and the gap lists
 	mkdir -p build
-	rm -f build/project-report.md
+	rm -f build/project-report.md build/project-gaps.md
 	$(PROJECT_REPORT_CMD) > build/project-report.md.tmp || { rm -f build/project-report.md.tmp; exit 1; }
 	mv build/project-report.md.tmp build/project-report.md
+	$(PROJECT_REPORT_CMD) --gaps > build/project-gaps.md.tmp || { rm -f build/project-gaps.md.tmp; exit 1; }
+	mv build/project-gaps.md.tmp build/project-gaps.md
 
 # help is the default goal. This fragment does not take it.
 .DEFAULT_GOAL := help

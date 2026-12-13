@@ -93,6 +93,18 @@
 #                 -v "$(DATA_PATH)/$$name:/data:Z"
 #   POD_MEMBER_PREPARE  shell commands that run before each member
 #                 starts, and may use $$name and $$image. Default: true
+#   POD_TEST_CMD  the command and its arguments that run the integration
+#                 tests against the pod, such as npm run test:pod. Set it
+#                 before the include: then make integration runs pod-test
+#                 after INTEGRATION_CMD, and CONTAINER_GATES gets
+#                 integration, so host mode skips it and CI runs it.
+#                 Default: empty, no pod test
+#   POD_TEST_IMAGE  the image that runs POD_TEST_CMD, with the project at
+#                 /work, such as $(NODE_IMAGE). Default LOCAL_IMAGE
+#   POD_TEST_ARGS extra podman run arguments of the test container
+#   POD_TEST_POD  the pod of pod-test. Default NAME-test-pod, so a pod of
+#                 run keeps running. It publishes no port. The tests reach
+#                 the image at APP_URL, https://127.0.0.1:PORT
 #   IMAGE_CONTEXT the build context. Default: .
 #   IMAGE_PREPARE shell commands that run before the image build, such as
 #                 a copy of the tested artifact into the context
@@ -155,6 +167,10 @@ POD ?= $(NAME)-pod
 POD_MEMBERS_CMD ?=
 POD_MEMBER_ARGS ?=
 POD_MEMBER_PREPARE ?= true
+POD_TEST_CMD ?=
+POD_TEST_IMAGE ?= $(LOCAL_IMAGE)
+POD_TEST_ARGS ?=
+POD_TEST_POD ?= $(NAME)-test-pod
 
 # The HTTP smoke check. curl runs in the network of the smoke container.
 # SMOKE_CMD is recursive, so SMOKE_PATH may be set after this include.
@@ -186,6 +202,15 @@ printf '%s\n' "$$members" | while read -r name image; do \
   podman run -d --pod "$(POD)" --name "$(POD)-$$name" $(POD_MEMBER_ARGS) "$$image" >/dev/null || exit 1; \
   printf '%s\n' "pod: $$name started from $$image"; \
 done
+endef
+# Waits until the image in the pod answers SMOKE_PATH with SMOKE_NEEDLE.
+define POD_TEST_WAIT
+ok=0; i=0; \
+while [ "$$i" -lt 30 ]; do \
+  if podman run --rm --pod "$(POD)" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
+  i=$$((i + 1)); sleep 1; \
+done; \
+if [ "$$ok" != 1 ]; then podman logs "$(POD)-$(NAME)" >&2 || true; printf '%s\n' "pod-test: the image did not answer $(SMOKE_PATH)" >&2; exit 1; fi
 endef
 SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm "$(LOCAL_IMAGE)" $(SMOKE_ARGS))
 IMAGE_CONTEXT ?= .
@@ -286,6 +311,29 @@ _publish-container:
 	done; \
 	shown=$$(printf '%s\n' "$$tags" | sed 's/^/- /'); \
 	printf '# publish-container\n\nStatus: pushed\nImage: %s\nPlatforms: %s\nTags:\n%s\n' "$(IMAGE)" "$${platforms:-native}" "$$shown" > build/summaries/publish-container.md
+
+# pod-test starts the image and the members of POD_MEMBERS_CMD in the pod
+# POD_TEST_POD, waits for SMOKE_PATH when it is set, and runs POD_TEST_CMD
+# in POD_TEST_IMAGE inside the pod. It removes the pod on every exit.
+.PHONY: pod-test
+ifneq ($(strip $(value POD_TEST_CMD)),)
+POD_TESTS = $(THIS_MAKE) --no-print-directory pod-test
+CONTAINER_GATES += integration
+endif
+
+pod-test: POD = $(POD_TEST_POD)
+# help-group: Delivery
+pod-test: image ## Run POD_TEST_CMD against the image and its members in a test pod, then remove the pod
+	@set -eu; \
+	test -n '$(strip $(value POD_TEST_CMD))' || { printf '%s\n' "pod-test: set POD_TEST_CMD before the include." >&2; exit 1; }; \
+	trap 'podman pod rm -f "$(POD)" >/dev/null 2>&1 || true' EXIT; \
+	podman pod rm -f "$(POD)" >/dev/null 2>&1 || true; \
+	$(RUN_PREPARE); \
+	podman pod create --name "$(POD)" >/dev/null; \
+	podman run -d --pod "$(POD)" --name "$(POD)-$(NAME)" -e PORT=$(PORT) $(RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
+	$(if $(strip $(POD_MEMBERS_CMD)),$(POD_START_MEMBERS); ) \
+	$(if $(strip $(SMOKE_PATH)),$(POD_TEST_WAIT); ) \
+	podman run --rm --pod "$(POD)" -v "$(CURDIR)":/work:Z -w /work -e APP_URL=https://127.0.0.1:$(PORT) $(POD_TEST_ARGS) "$(POD_TEST_IMAGE)" $(POD_TEST_CMD)
 
 # run and stop exist when the project sets RUN_IMAGE = 1 before the
 # include. A project with its own run and stop leaves RUN_IMAGE unset.
@@ -388,5 +436,24 @@ launcher-check: ## Run the launcher under bash 3.2, the sh of macOS, with a stan
 	printf '%s\n' "launcher-check: $(IMAGE_NAME) runs under bash 3.2"
 
 endif
+
+# all rebuilds and installs the project from a clean tree. It runs each
+# target of ALL_STEPS in a make of its own, in order, and stops at the
+# first that fails. The default is clean, setup, and build, then image
+# when PUBLISH_IMAGE is 1, then install when INSTALL_LAUNCHER is 1. A
+# project with its own install sets ALL_STEPS before or after the include,
+# such as ALL_STEPS = clean setup build image install.
+ALL_STEPS ?= clean setup build $(if $(filter 1,$(PUBLISH_IMAGE)),image) $(if $(filter 1,$(INSTALL_LAUNCHER)),install)
+
+.PHONY: all
+
+# help-group: Delivery
+all: ## Rebuild from a clean tree and install: clean, setup, build, image, install
+	@set -eu; \
+	for step in $(strip $(ALL_STEPS)); do \
+	  printf '%s\n' "all: make $$step"; \
+	  $(THIS_MAKE) --no-print-directory "$$step"; \
+	done; \
+	printf '%s\n' "all: $(strip $(ALL_STEPS)) passed"
 
 endif

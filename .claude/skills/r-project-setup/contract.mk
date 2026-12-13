@@ -24,6 +24,9 @@ FORMAT_CMD ?=
 FORMAT_FIX_CMD ?=
 LINT_CMD ?=
 INTEGRATION_CMD ?=
+# POD_TESTS is the pod test of container.mk of r-github-pipeline. It is
+# empty unless the project sets POD_TEST_CMD before the include.
+POD_TESTS ?=
 COVERAGE_CMD ?=
 RENDER_DOCS ?=
 PUBLISH_IMAGE ?=
@@ -176,7 +179,7 @@ _contract-lint:
 endif
 
 integration: ## Run the one integration entry
-ifeq ($(strip $(value INTEGRATION_CMD)),)
+ifeq ($(strip $(value INTEGRATION_CMD) $(value POD_TEST_CMD)),)
 	@printf '%s\n' "integration: stub. Set INTEGRATION_CMD before the include. One integration entry." >&2
 	@exit 1
 else
@@ -185,6 +188,7 @@ else
 _contract-integration:
 	@$(TOOL_IMAGE_ENSURE)
 	$(INTEGRATION_CMD)
+	$(POD_TESTS)
 endif
 
 # The recipe writes build/change.diff with CHANGE_DIFF of tools.mk,
