@@ -16,3 +16,5 @@ release
 apm_modules/
 build/
 coverage/
+docs/adr/index.toon
+docs/requirements-index.toon
