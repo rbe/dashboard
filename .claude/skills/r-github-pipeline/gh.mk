@@ -8,6 +8,12 @@
 # target builds it first when it is missing. gh reads GH_TOKEN or
 # GITHUB_TOKEN from the environment. The work tree is /work, so a
 # release asset is a path under the project.
+#
+# pull-request opens the pull request of the branch. It sits here, so
+# the Makefile of the skill collection has it too. When r-record is
+# installed, it first runs history-close, commits the files that the
+# close changed by name, and pushes the branch, so the pull request holds
+# the closed task before the owner can merge it (R-162).
 
 ifndef GH_MK
 GH_MK := 1
@@ -22,7 +28,43 @@ ifeq ($(value TOOLS),host)
 GH = gh
 endif
 
-.PHONY: gh-image
+.PHONY: gh-image pull-request
+
+GH_REPO ?= $(OWNER)/$(NAME)
+
+# Sets repo to owner/name. Stops when OWNER or NAME is empty.
+define SDLC_GH_REPO
+repo="$(GH_REPO)"; \
+case "$$repo" in \
+  ""|/*|*/) echo "Set OWNER and NAME, the GitHub owner and the repository name." >&2; exit 1 ;; \
+esac; \
+if [ -z "$${GH_TOKEN:-}$${GITHUB_TOKEN:-}" ]; then echo "Set GH_TOKEN or GITHUB_TOKEN. gh reads no other login." >&2; exit 1; fi
+endef
+
+# Sets branch to the current branch. Stops on a detached HEAD and on the default branch.
+define SDLC_BRANCH
+branch=$$(git rev-parse --abbrev-ref HEAD); \
+if [ "$$branch" = HEAD ] || [ "$$branch" = "$(DEFAULT_BRANCH)" ]; then \
+  echo "Check out the branch of the slice. The branch is '$$branch', and the default branch is $(DEFAULT_BRANCH)." >&2; exit 1; \
+fi
+endef
+
+# Runs history-close of r-record. Commits each path of
+# build/history-closed.txt by name, and pushes the branch when origin
+# exists. Needs branch. Does nothing when r-record is not installed.
+define SDLC_CLOSE_HISTORY
+$(if $(RECORD_INDEX_MK),$(THIS_MAKE) --no-print-directory history-close; \
+closed=$$(cat build/history-closed.txt 2>/dev/null || true); \
+staged=""; \
+for path in $$closed; do \
+  if [ -e "$$path" ] || git ls-files --error-unmatch -- "$$path" >/dev/null 2>&1; then git add -A -- "$$path"; staged="$$staged $$path"; fi; \
+done; \
+if [ -n "$$staged" ] && ! git diff --cached --quiet -- $$staged; then \
+  ids=$$(printf '%s\n' $$staged | sed -n 's|^docs/history/\(.*\)\.md$$|\1|p' | paste -sd ' ' -); \
+  git commit -q -m "Close the task of $${ids:-the branch}" -- $$staged; \
+  if git remote get-url origin >/dev/null 2>&1; then git push -q -u origin "$$branch"; fi; \
+fi,:)
+endef
 
 # help-group: Tools
 gh-image: ## Build the image of the GitHub CLI, once
@@ -35,5 +77,21 @@ gh-image: ## Build the image of the GitHub CLI, once
 	  'RUN set -eu; case "$$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "gh-image: no GitHub CLI for $$(uname -m)" >&2; exit 1 ;; esac; name="gh_$${GH_VERSION}_linux_$${arch}"; wget -q -O /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v$${GH_VERSION}/$${name}.tar.gz"; tar -xzf /tmp/gh.tar.gz -C /tmp; mv "/tmp/$${name}/bin/gh" /usr/local/bin/gh; rm -r /tmp/gh.tar.gz "/tmp/$${name}"' \
 	  'ENTRYPOINT ["gh"]' \
 	| podman build $(PODMAN_NET_ARGS) --build-arg GH_VERSION="$(GH_VERSION)" -t "$(GH_IMAGE)" -f - . >&2
+
+
+# help-group: Delivery
+pull-request: ## Close the task of the branch, then open a pull request from it to the default branch. TITLE and BODY are optional
+	@set -eu; \
+	$(SDLC_GH_REPO); \
+	$(SDLC_BRANCH); \
+	$(SDLC_CLOSE_HISTORY); \
+	$(THIS_MAKE) --no-print-directory gh-image; \
+	open=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(DEFAULT_BRANCH)&state=open" --jq '.[0].html_url // empty'); \
+	if [ -n "$$open" ]; then echo "$$open"; exit 0; fi; \
+	title="$${TITLE:-}"; \
+	if [ -z "$$title" ]; then title=$$(git log -1 --format=%s); fi; \
+	body="$${BODY:-}"; \
+	if [ -z "$$body" ]; then body=$$(git log --format='- %s' "origin/$(DEFAULT_BRANCH)..HEAD" 2>/dev/null || true); fi; \
+	$(GH) api -X POST "repos/$$repo/pulls" -f title="$$title" -f head="$$branch" -f base="$(DEFAULT_BRANCH)" -f body="$$body" --jq .html_url
 
 endif

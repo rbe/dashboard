@@ -60,6 +60,10 @@ endef
 # Tests whose coverage includes a file in the diff. Not a CI substitute for test.
 # help-group: Gates
 test-changed: ## Run the tests that cover the diff
+	+@$(call LOG_RUN,test-changed,_contract-test-changed)
+
+.PHONY: _contract-test-changed
+_contract-test-changed:
 	@$(TOOL_IMAGE_ENSURE)
 	@$(if $(strip $(value TEST_CHANGED_CMD) $(value TEST_CHANGED_RUNNER)),$(TEST_CHANGED_RUN),$(TEST_CHANGED_STUB))
 

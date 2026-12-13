@@ -26,8 +26,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 
 <mode name="close">
 <steps>
-1. If the Plan, the Develop, or the Review section of the history file is still `Not invoked yet.`, stop.
-2. Read `references/close.md` and do its steps in order.
+1. Read `references/close.md` and do its steps in order. `make history-close` does the steps that need no judgement, and `make pull-request` runs it.
 </steps>
 </mode>
 

@@ -23,6 +23,7 @@ ids = load("ids", HERE / "ids.py")
 links = load("links", HERE / "links.py")
 requirements_index = load("requirements_index", HERE / "requirements_index.py")
 adr_index = load("adr_index", HERE / "adr_index.py")
+history = load("history", HERE / "history.py")
 
 
 class IdsTest(unittest.TestCase):
@@ -819,6 +820,138 @@ class ReqTest(unittest.TestCase):
         for flag in ("--id", "--q", "--owner", "--status", "--full"):
             self.assertIn(flag, text)
         self.assertIn("$(origin OWNER)", text)
+
+
+def history_text(
+    status="started", review="The gates passed.", release="Not invoked yet."
+):
+    return (
+        "---\n"
+        "id: H-2026-12-13-close\n"
+        "title: Close\n"
+        f"status: {status}\n"
+        "adrs: [R-2]\n"
+        "skills: [r-review]\n"
+        "roadmap: [W-3]\n"
+        "proposals: [P-4]\n"
+        "---\n\n"
+        "# Close\n\n"
+        "## Plan\n\nNot invoked.\n\n"
+        "## Develop\n\nThe target closes.\n\n"
+        f"## Review\n\n{review}\n\n"
+        f"## Release\n\n{release}\n"
+    )
+
+
+class HistoryCloseTest(unittest.TestCase):
+    NAME = "docs/history/H-2026-12-13-close.md"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.write(
+            "docs/ROADMAP.md",
+            "| Id | Title |\n| --- | --- |\n| W-3 | The close |\n| W-5 | Other work |\n",
+        )
+        self.write("docs/proposals/P-4.md", "---\nid: P-4\n---\n")
+        self.write(
+            "docs/requirements/record.md",
+            "| Id | Title | Status | Statement |\n| --- | --- | --- | --- |\n"
+            "| R-2 | Close | in force | The target closes. |\n",
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, relative, text):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def read(self, relative):
+        return (self.root / relative).read_text(encoding="utf-8")
+
+    def close(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = history.close(self.root, [self.NAME], "task", "main")
+        return code, out.getvalue() + err.getvalue()
+
+    def test_close_sets_the_status_writes_release_and_deletes_the_roadmap_row_and_the_proposal(
+        self,
+    ):
+        """id: R-58"""
+        self.write(self.NAME, history_text())
+        code, _ = self.close()
+        self.assertEqual(code, 0)
+        text = self.read(self.NAME)
+        self.assertIn("status: closed", text)
+        self.assertIn(
+            "The merge of the branch `task` into `main` ships this slice.", text
+        )
+        self.assertNotIn("W-3", self.read("docs/ROADMAP.md"))
+        self.assertIn("W-5", self.read("docs/ROADMAP.md"))
+        self.assertFalse((self.root / "docs/proposals/P-4.md").exists())
+        self.assertEqual(
+            self.read("build/history-closed.txt").split(),
+            [self.NAME, "docs/ROADMAP.md", "docs/proposals/P-4.md"],
+        )
+
+    def test_close_keeps_a_release_section_that_says_the_slice_does_not_ship(self):
+        """id: R-58"""
+        self.write(
+            self.NAME, history_text(release="Not invoked: this slice does not ship.")
+        )
+        self.assertEqual(self.close()[0], 0)
+        self.assertIn("Not invoked: this slice does not ship.", self.read(self.NAME))
+
+    def test_close_writes_nothing_when_the_review_section_is_not_written(self):
+        """id: R-58"""
+        before = history_text(review="Not invoked yet.")
+        self.write(self.NAME, before)
+        code, output = self.close()
+        self.assertEqual(code, 1)
+        self.assertIn("Review still `Not invoked yet.`", output)
+        self.assertEqual(self.read(self.NAME), before)
+        self.assertIn("W-3", self.read("docs/ROADMAP.md"))
+
+    def test_close_writes_nothing_when_a_named_row_is_still_planned(self):
+        """id: R-58"""
+        self.write(
+            "docs/requirements/record.md",
+            "| Id | Title | Status | Statement |\n| --- | --- | --- | --- |\n"
+            "| R-2 | Close | planned | The target closes. |\n",
+        )
+        self.write(self.NAME, history_text())
+        code, output = self.close()
+        self.assertEqual(code, 1)
+        self.assertIn("planned rows R-2", output)
+        self.assertIn("status: started", self.read(self.NAME))
+
+    def test_close_writes_nothing_when_the_file_is_above_the_word_limit(self):
+        """id: R-58"""
+        self.write(self.NAME, history_text(review="word " * 150))
+        code, output = self.close()
+        self.assertEqual(code, 1)
+        self.assertIn("Shorten it to at most 150", output)
+        self.assertIn("status: started", self.read(self.NAME))
+
+    def test_close_leaves_a_closed_file_as_it_is(self):
+        """id: R-58"""
+        before = history_text(status="closed")
+        self.write(self.NAME, before)
+        self.assertEqual(self.close()[0], 0)
+        self.assertEqual(self.read(self.NAME), before)
+        self.assertEqual(self.read("build/history-closed.txt"), "")
+
+    def test_check_fails_on_an_open_file_and_passes_on_a_closed_file(self):
+        """id: R-58"""
+        self.write(self.NAME, history_text())
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(history.check(self.root, [self.NAME]), 1)
+            self.write(self.NAME, history_text(status="closed"))
+            self.assertEqual(history.check(self.root, [self.NAME]), 0)
 
 
 if __name__ == "__main__":

@@ -114,9 +114,9 @@ WORKFLOW_DROP_BLOCKS = awk -v drop="$$drop" ' \
 	skip != "" { if ($$0 ~ ("^ *\# End of " skip "[.]")) skip = ""; next } \
 	{ print }'
 
-# gh.mk holds GH, the GitHub CLI in Podman, and the target gh-image.
+# gh.mk holds GH, the GitHub CLI in Podman, the targets gh-image and
+# pull-request, GH_REPO, SDLC_GH_REPO, and SDLC_BRANCH.
 include $(SDLC_MK_DIR)gh.mk
-GH_REPO ?= $(OWNER)/$(NAME)
 CI_WAIT_SECONDS ?= 15
 CI_WAIT_TRIES ?= 240
 CI_BOARD_FILES ?= $(BOARD_FILES)
@@ -156,17 +156,17 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
 	publish-container image run stop clean gh-token gh-login \
-	ci-status ci-scope pull-request pull-request-merge skills-update-ci workflow-sync \
+	ci-status ci-scope pull-request-merge skills-update-ci workflow-sync \
 	cleanup-container-versions cleanup-actions-artifacts
 
 # $(call SDLC_LOG,job,goal)
 # goal is an internal target with no comma. The line that calls this must
-# pass the goal as $(call SDLC_LOG,setup,_setup) and the helper runs
-# $${MAKE} so a dry run does not execute the goal.
+# pass the goal as $(call SDLC_LOG,setup,_setup). LOG_RUN_STATUS of
+# contract.mk runs it and writes build/logs/job.log, quiet outside CI.
+# A failed goal also gets a failed summary for the report job.
 define SDLC_LOG
-mkdir -p build/logs build/summaries; \
-{ $${MAKE} --no-print-directory $(2); echo $$? > build/logs/$(1).status; } 2>&1 | tee build/logs/$(1).log; \
-st=$$(cat build/logs/$(1).status); rm -f build/logs/$(1).status; \
+mkdir -p build/summaries; \
+$(call LOG_RUN_STATUS,$(1),$(2)); \
 if [ "$$st" -ne 0 ] && ! grep -q 'Status: failed' build/summaries/$(1).md 2>/dev/null; then \
   printf '# %s\n\nStatus: failed\n\nExit %s. See build/logs/%s.log.\n' '$(1)' "$$st" '$(1)' > build/summaries/$(1).md; \
 fi; \
@@ -195,23 +195,6 @@ ref="$${GITHUB_REF:-}"; def="$${SDLC_DEFAULT_BRANCH:-}"; \
 if [ -z "$$ref" ]; then on_default=1; \
 elif [ -n "$$def" ] && [ "$$ref" = "refs/heads/$$def" ]; then on_default=1; \
 else on_default=0; fi
-endef
-
-# Sets repo to owner/name. Stops when OWNER or NAME is empty.
-define SDLC_GH_REPO
-repo="$(GH_REPO)"; \
-case "$$repo" in \
-  ""|/*|*/) echo "Set OWNER and NAME, the GitHub owner and the repository name." >&2; exit 1 ;; \
-esac; \
-if [ -z "$${GH_TOKEN:-}$${GITHUB_TOKEN:-}" ]; then echo "Set GH_TOKEN or GITHUB_TOKEN. gh reads no other login." >&2; exit 1; fi
-endef
-
-# Sets branch to the current branch. Stops on a detached HEAD and on the default branch.
-define SDLC_BRANCH
-branch=$$(git rev-parse --abbrev-ref HEAD); \
-if [ "$$branch" = HEAD ] || [ "$$branch" = "$(DEFAULT_BRANCH)" ]; then \
-  echo "Check out the branch of the slice. The branch is '$$branch', and the default branch is $(DEFAULT_BRANCH)." >&2; exit 1; \
-fi
 endef
 
 # Sets $1, $2, ... to the tab-separated fields of $row. No field may be
@@ -328,19 +311,6 @@ ci-scope: ## Match CI: print board-only=true when the push changes only board fi
 	printf '# ci-scope\n\n%s\n' "$$line" > build/summaries/ci-scope.md; \
 	echo "board-only=$$scope"; \
 	if [ -n "$${GITHUB_OUTPUT:-}" ]; then echo "board-only=$$scope" >> "$$GITHUB_OUTPUT"; fi
-
-pull-request: ## Open a pull request from this branch to the default branch. TITLE and BODY are optional
-	@set -eu; \
-	$(SDLC_GH_REPO); \
-	$(SDLC_BRANCH); \
-	$(THIS_MAKE) --no-print-directory gh-image; \
-	open=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(DEFAULT_BRANCH)&state=open" --jq '.[0].html_url // empty'); \
-	if [ -n "$$open" ]; then echo "$$open"; exit 0; fi; \
-	title="$${TITLE:-}"; \
-	if [ -z "$$title" ]; then title=$$(git log -1 --format=%s); fi; \
-	body="$${BODY:-}"; \
-	if [ -z "$$body" ]; then body=$$(git log --format='- %s' "origin/$(DEFAULT_BRANCH)..HEAD" 2>/dev/null || true); fi; \
-	$(GH) api -X POST "repos/$$repo/pulls" -f title="$$title" -f head="$$branch" -f base="$(DEFAULT_BRANCH)" -f body="$$body" --jq .html_url
 
 pull-request-merge: ## Merge the pull request of this branch when its checks passed. WAIT=1 waits for the checks
 	@set -eu; \
