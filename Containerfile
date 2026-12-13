@@ -13,8 +13,8 @@ WORKDIR /src
 # repositories. make build passes DEPS_TOKEN as the secret deps_token,
 # which is in no layer. Without the secret, git has no credentials. Only
 # the build stage has git; the runtime stage does not.
-RUN apt-get update -qq \
-  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates
+RUN apt-get update -qq > /dev/null \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates > /dev/null
 
 COPY package.json package-lock.json ./
 RUN --mount=type=secret,id=deps_token \
