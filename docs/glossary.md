@@ -6,7 +6,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | --- | --- | --- |
 | ADR | An architecture decision record: one file that states a rule for every change, with the reason. | `docs/adr/` |
 | APM | The package tool that installs the skills from `rbe/ralfskills` into `.claude/skills/`, as `apm.yml` lists. | `apm.yml` |
-| board | The files that record open work and rules: the roadmap, the ADRs, the history files, the glossary, and `docs/ids.yaml`. | `docs/` |
+| board | The files that record open work and rules: the roadmap, the ADRs, the history files, and the glossary. | `docs/` |
 | board file | The one Markdown file `data/dashboard.md` that holds the systems and links of the user, which `src/markdown.ts` parses; `DASHBOARD_FILE` or `--file` selects another one. | `server/dashboard-api.mjs` |
 | bookmark import | The page action that reads a bookmarks HTML file of a browser and adds its folders as systems. | `src/bookmarks.ts` |
 | client | The package `@rbe/dashboard-client`, which calls only the routes of the contract and ships to GitHub Packages. | `client/src/index.ts` |
@@ -24,7 +24,7 @@ Each row is one term that the user and the agents use for one thing. `r-record` 
 | pinned system | A system that the user marked to stay at the top of the board file. | `src/types.ts` |
 | pipeline rules | The document that lists where the pipeline of this repository differs from the pipeline contract. | `docs/pipeline-rules.md` |
 | Podman | The only container engine of this project; every Make target runs its tools in a Podman container. | `Makefile` |
-| roadmap row | One row of `docs/ROADMAP.md`: a feature, a defect, or a question that is not done. | `docs/ROADMAP.md` |
+| roadmap row | One file of `docs/roadmap/`: a feature, a defect, or a question that is not done. | `docs/roadmap/` |
 | self-signed certificate | The TLS pair `data/tls/cert.pem` and `data/tls/key.pem`, which the server creates when missing and replaces when expired. | `server/tls-cert.mjs` |
 | subsystem | A separate application that OrgMe forwards requests to and shows in its one UI; the dashboard is one. | `server/subsystem.mjs` |
 | system | One entry of the board file with a name, a subject, a summary, a note, a task, tags, fields, and links. | `src/types.ts` |
