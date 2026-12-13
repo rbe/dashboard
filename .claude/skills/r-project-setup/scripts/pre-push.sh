@@ -10,7 +10,7 @@
 # the hook.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-board_files=${BOARD_FILES:-docs/history/ docs/ROADMAP.md docs/proposals/}
+board_files=${BOARD_FILES:-docs/history/ docs/roadmap/ docs/ROADMAP.md docs/proposals/}
 stamp_file=build/gates.ok
 
 refuse() {

@@ -11,6 +11,6 @@ FROM ${PYTHON_IMAGE}
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 COPY dist/*.whl /tmp/
-RUN pip install --no-cache-dir /tmp/*.whl && rm -f /tmp/*.whl
+RUN pip install -q --no-cache-dir /tmp/*.whl && rm -f /tmp/*.whl
 USER 65534:65534
 CMD ["python3", "-c", "import PACKAGE"]

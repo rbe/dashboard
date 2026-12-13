@@ -38,6 +38,7 @@ The project sets the command variables of `r-project-setup` above the include. I
 ## Recipe helpers
 
 - `$(call SDLC_LOG,job,_job)` writes the output of `_job` to `build/logs/job.log` with `LOG_RUN_STATUS` of `contract.mk`, so it is quiet outside CI as `LOG_QUIET` says. If `_job` fails, it writes a failed summary. `_job` is the real recipe. The goal name contains no comma. Inside a logged target, such as `SETUP_CMD` of `setup`, it writes to the log of that target.
+- `make image` and `make pod-test` run `_container-image` and `_container-pod-test` through `LOG_RUN` of `contract.mk`, so their output goes to `build/logs/image.log` and `build/logs/pod-test.log` ([R-210](../../../../apm_modules/rbe/ralfskills/docs/requirements/github-pipeline.md#r-210)).
 - If a recipe must not run under `make -n`, it calls `$(THIS_MAKE)`, not `$(MAKE)`. Make executes a recipe line that contains `$(MAKE)` during a dry run, and that line could push an image.
 - `ci` calls `$(MAKE)`, so that `make -n ci` goes through the child targets. `ci` does not publish.
 - `$(GH)` runs the GitHub CLI in the image that `make gh-image` builds. Both stand in `gh.mk`, which `sdlc.mk` includes. A Makefile that needs only the GitHub CLI includes `gh.mk` after `project.mk`. The token is `GH_TOKEN` or `GITHUB_TOKEN` of the environment, on a laptop and in CI.

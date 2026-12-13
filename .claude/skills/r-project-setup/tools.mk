@@ -37,7 +37,7 @@ IMAGE_NAME ?= $(call LOWER,$(NAME))
 # that ends in / is a directory. The pre-push hook accepts a pushed commit
 # that differs from build/gates.ok only in these files. ci-scope of
 # r-github-pipeline reads the same list.
-BOARD_FILES ?= docs/history/ docs/ROADMAP.md docs/proposals/
+BOARD_FILES ?= docs/history/ docs/roadmap/ docs/ROADMAP.md docs/proposals/
 COVERAGE_VERSION ?= 7.17.3
 DIFF_COVER_VERSION ?= 11.0.2
 

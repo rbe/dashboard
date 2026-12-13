@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-ID = r"(?:ADR-\d{4}|H-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]-\d+)"
+ID = r"(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|ADR-\d{4}|[A-Z]-\d+)"
 WHOLE = re.compile(ID)
 ANCHOR = re.compile(r'<a id="[^"]*"></a>')
 LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")

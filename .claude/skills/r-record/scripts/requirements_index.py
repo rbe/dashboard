@@ -11,7 +11,9 @@ import sys
 from pathlib import Path
 
 COLUMNS = ("id", "title", "status", "file", "owner")
-ID_CELL = re.compile(r"^[A-Z]+-\d+$")
+ID_CELL = re.compile(
+    r"^(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]+-\d+)$"
+)
 IN_FORCE = "in force"
 
 

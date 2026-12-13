@@ -5,9 +5,12 @@ A product repository gets the ADR index. A repository that keeps
 docs/requirements/ and no ADR file gets the requirements index
 instead. When both are present, the ADR index is the one that is written.
 
-Git holds the indexes, so an agent can read them in every environment.
-`toon.py check` writes nothing and fails when a committed index differs
-from the text that `make toon` writes.
+Git holds the skill index, so an agent can read it in every environment.
+It changes only when the installed skills change. Git does not hold the
+document index: each new ADR or row changes its header line, so two
+branches would always conflict there. `make setup` writes it, and an agent
+runs `make toon` before it reads it. `toon.py check` writes nothing and
+fails when the skill index differs from the text that `make toon` writes.
 """
 
 import sys
@@ -53,9 +56,9 @@ def write_indexes(root: Path) -> None:
 
 
 def stale_indexes(root: Path) -> list[Path]:
-    """Return each index whose file differs from the text make toon writes."""
+    """Return the skill index when its file differs from the text make toon writes."""
     stale = []
-    for destination, text in indexes(root):
+    for destination, text in indexes(root)[1:]:
         if not destination.is_file() or destination.read_text(encoding="utf-8") != text:
             stale.append(destination)
     return stale

@@ -1,6 +1,6 @@
 ---
 name: r-record
-description: Assigns ids and writes the board documents, the glossary, and the indexes. Use before creating or editing a roadmap row, a requirement row, an ADR, a proposal, a history file, or a glossary row, and to close a task. Rejects a duplicate id and an id above its counter.
+description: Assigns ids and writes the board documents, the glossary, and the indexes. Use before creating or editing a roadmap row, a requirement row, an ADR, a proposal, a history file, or a glossary row, and to close a task. Rejects a duplicate id.
 ---
 
 The general rules in `CLAUDE.md` apply.
@@ -11,16 +11,16 @@ The agent writes each document by hand from a template in `templates/` beside th
 
 <mode name="write">
 <steps>
-1. Run `make ids`. If it exits non-zero, an id is a duplicate or above its counter: stop and do not write the document. Without the include of `project.mk` or `sdlc.mk`, run `make -f .claude/skills/r-record/index.mk <target>`. `PYTHON_IMAGE=<image>` on that line replaces the default image.
-2. For a new item, run `make id KIND=<kind>`. It prints the next id and raises the counter. Read `references/id-kinds.md` for the form of each kind.
-3. If the document does not exist, copy its template: `ROADMAP.md`, `adr.md`, `proposal.md`, `history.md`, or `glossary.md`. Keep the layout. Before you write frontmatter or a table row for the first time in a task, read `references/documents.md`.
+1. Run `make ids`. If it exits non-zero, an id is a duplicate or a list item is no id: stop and do not write the document. Without the include of `project.mk` or `sdlc.mk`, run `make -f .claude/skills/r-record/index.mk <target>`. `PYTHON_IMAGE=<image>` on that line replaces the default image.
+2. For a new item, run `make id KIND=<kind>`. It prints a new id and writes no file. Read `references/id-kinds.md` for the form of each kind.
+3. If the document does not exist, copy its template: `roadmap.md` (one file for each roadmap row), `adr.md`, `proposal.md`, `history.md`, or `glossary.md`. Keep the layout. Before you write frontmatter or a table row for the first time in a task, read `references/documents.md`.
 4. If a choice must hold, read `references/adr.md` and write it where it says. If no home fits, ask the user.
 5. If the document is an ADR, follow `references/adr.md`.
 6. If the caller asks for a new history file or for a stage section, read `references/history.md`. Write a new file from `templates/history.md`. Set `roadmap:` to the row of the task, and add that row when the task has none.
 7. If a stage asks for its section, write it in sentences: what the stage did, each gate with its result, and what the stage left alone. Replace `Not invoked yet.` and keep the heading. Update the frontmatter lists.
 8. If another skill asks for its line, add the line to the section of the stage that runs, as `python: the language skill for the Python files.` or `security: no listener, no secret.` Add the skill name to `skills` in the frontmatter. That skill opens no history file. If no history file is open, add no line.
-9. If a document or a table row is deleted, delete it and nothing else. The counter keeps its number. No document is rewritten.
-10. If ADR frontmatter, a file of `docs/requirements/`, or the set of installed skills changed, run `make toon` and commit the indexes with the change. If `make toon` fails, read `references/indexes.md`.
+9. If a document or a table row is deleted, delete it and nothing else. No document is rewritten.
+10. If the set of installed skills changed, run `make toon` and commit `docs/skill-index.toon` with the change. Git does not hold the ADR index and the requirements index. If `make toon` fails, read `references/indexes.md`.
 </steps>
 </mode>
 
@@ -32,9 +32,9 @@ The agent writes each document by hand from a template in `templates/` beside th
 
 <rules>
 - Do the id check in this skill. Do not delegate it, and do not accept an id that the caller invented in prose.
-- The next number of a kind comes from `make id KIND=<kind>`, never from a count by hand. The counter in `docs/ids.yaml` only grows, so a number is never issued twice.
+- A new id comes from `make id KIND=<kind>`, never from a count by hand. No file holds a counter, so two branches that each take an id do not conflict. If `docs/ids.yaml` or a table in `docs/ROADMAP.md` exists, run `make board-migrate` once.
 - Write an id as plain text. After a document under `docs/` changes, run `make links`. It makes each id a link.
-- A frontmatter list of ids follows `references/documents.md`: ids only, one form, and no id above its counter.
+- A frontmatter list of ids follows `references/documents.md`: ids only, written as `[a, b]`.
 - A history file follows `references/history.md`: it holds facts only. Open work is a roadmap row, or a planned row of `docs/requirements/`.
 - A defect and an open question are roadmap rows. A question row states the choices.
 - `docs/glossary.md` holds one row for each term: the term, its meaning in one sentence, and its path. A term has one row, and a thing has one term. If the thing goes, delete its row.
@@ -50,7 +50,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 </rules>
 
 <references>
-- `references/id-kinds.md`: the form, the first id, the status, and the counter of each kind. Read it when you take a new id.
+- `references/id-kinds.md`: the form and the status of each kind, and the form of a new id. Read it when you take a new id.
 - `references/documents.md`: the layouts the scripts read, the frontmatter keys, and what `make links` writes. Read it before the first write of frontmatter or of a table row in a task, and when `make links-check` fails.
 - `references/adr.md`: where a choice goes, and the sections, the status, and `skills` of an ADR. Read it before you record a choice or write or supersede an ADR.
 - `references/history.md`: the rules and the content of the history file and of each section. Read it before you create a history file or write a section, and when you are not sure what a section holds.
