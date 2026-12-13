@@ -6,7 +6,7 @@ import path from 'node:path'
 
 export const SUBSYSTEM_NAME = 'dashboard'
 export const SUBSYSTEM_PORT = 4173
-export const CONTRACT_VERSION = 3
+export const CONTRACT_VERSION = 4
 export const BOARD_FILE_NAME = 'dashboard.md'
 
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/

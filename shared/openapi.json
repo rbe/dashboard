@@ -245,7 +245,7 @@
           },
           "contract": {
             "type": "integer",
-            "enum": [3]
+            "enum": [4]
           }
         }
       },

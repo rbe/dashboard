@@ -71,7 +71,7 @@ export interface components {
             name: "dashboard";
             version: string;
             /** @enum {integer} */
-            contract: 3;
+            contract: 4;
         };
         Unauthorized: {
             /** @enum {string} */

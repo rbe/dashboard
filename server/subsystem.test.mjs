@@ -109,7 +109,7 @@ describe('dashboard as a subsystem of OrgMe', () => {
 
   it('answers GET /health with the name, the version of package.json, and contract 3', () => {
     const version = packageVersion()
-    expect(healthBody(version)).toEqual({ name: 'dashboard', version, contract: 3 })
+    expect(healthBody(version)).toEqual({ name: 'dashboard', version, contract: 4 })
   })
 
   it('refuses every route without the token and serves them with it', async () => {
@@ -143,7 +143,7 @@ describe('dashboard as a subsystem of OrgMe', () => {
 
       const health = await request(port, pair.cert, { pathname: '/health', headers: auth })
       expect(health.status).toBe(200)
-      expect(JSON.parse(health.body)).toEqual({ name: 'dashboard', version: '1.2.3', contract: 3 })
+      expect(JSON.parse(health.body)).toEqual({ name: 'dashboard', version: '1.2.3', contract: 4 })
 
       const saved = await request(port, pair.cert, {
         method: 'PUT',
