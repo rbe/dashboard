@@ -1,7 +1,15 @@
 import path from 'node:path'
 import { createStore } from './dashboard-api.mjs'
 import { startServer } from './server.mjs'
-import { loadToken, packageVersion, subsystemBoardFile, subsystemFolder, SUBSYSTEM_PORT } from './subsystem.mjs'
+import {
+  loadToken,
+  packageVersion,
+  subsystemBoardFile,
+  subsystemCertFile,
+  subsystemFolder,
+  subsystemKeyFile,
+  SUBSYSTEM_PORT,
+} from './subsystem.mjs'
 import { ensureServerCertificate } from './tls-cert.mjs'
 
 export function helpText() {
@@ -24,8 +32,10 @@ HTTPS uses a self-signed certificate, created when the cert and key are missing 
 Under OrgMe:
   ORGME_SUBSYSTEM_DIR
     The board is dashboard.md in this folder. The server then listens with
-    plain HTTP on 127.0.0.1:4173. The variable wins over --host, --port,
-    --file, PORT, DASHBOARD_FILE, and the TLS options.
+    HTTPS only on 127.0.0.1:4173. The certificate is tls/cert.pem and the
+    key is tls/key.pem in this folder; a new self-signed pair is written
+    when both are missing or the certificate has expired. The variable wins
+    over --host, --port, --file, PORT, DASHBOARD_FILE, and the TLS options.
   ORGME_TOKEN_FILE
     Every request needs Authorization: Bearer <token>.
     A missing file gets a new token with mode 0600.`
@@ -95,22 +105,20 @@ export function parseDashboardArgs(argv, env = process.env) {
  */
 export function applySubsystemFolder(options, env = process.env) {
   const folder = subsystemFolder(env)
-  if (!folder) return { ...options, plain: false }
+  if (!folder) return options
   return {
     ...options,
     host: '127.0.0.1',
     port: SUBSYSTEM_PORT,
     file: subsystemBoardFile(folder),
-    plain: true,
+    cert: subsystemCertFile(folder),
+    key: subsystemKeyFile(folder),
   }
 }
 
 async function listen(options, store, readAsset, token) {
-  let tls = { cert: null, key: null }
-  if (!options.plain) {
-    tls = ensureServerCertificate({ certPath: options.cert, keyPath: options.key })
-    if (tls.wrote) console.log(`Self-signed certificate ${options.cert}`)
-  }
+  const tls = ensureServerCertificate({ certPath: options.cert, keyPath: options.key })
+  if (tls.wrote) console.log(`Self-signed certificate ${options.cert}`)
   return startServer({
     host: options.host,
     port: options.port,
@@ -118,7 +126,6 @@ async function listen(options, store, readAsset, token) {
     readAsset,
     cert: tls.cert,
     key: tls.key,
-    plain: options.plain,
     token,
     version: packageVersion(),
   })
@@ -163,7 +170,7 @@ export async function runDashboard({ argv = process.argv.slice(2), env = process
   }
 
   const address = server.address()
-  console.log(`Dashboard at ${options.plain ? 'http' : 'https'}://${options.host}:${address.port}`)
+  console.log(`Dashboard at https://${options.host}:${address.port}`)
   const stop = () => process.exit(0)
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)

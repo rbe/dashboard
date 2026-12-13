@@ -6,7 +6,7 @@ import path from 'node:path'
 
 export const SUBSYSTEM_NAME = 'dashboard'
 export const SUBSYSTEM_PORT = 4173
-export const CONTRACT_VERSION = 2
+export const CONTRACT_VERSION = 3
 export const BOARD_FILE_NAME = 'dashboard.md'
 
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/
@@ -23,6 +23,16 @@ export function subsystemFolder(env = process.env) {
 /** Returns the board file inside the subsystem folder. */
 export function subsystemBoardFile(dir) {
   return path.join(dir, BOARD_FILE_NAME)
+}
+
+/** Returns the certificate file inside the subsystem folder (rule 12 of the contract). */
+export function subsystemCertFile(dir) {
+  return path.join(dir, 'tls', 'cert.pem')
+}
+
+/** Returns the private key file inside the subsystem folder (rule 12 of the contract). */
+export function subsystemKeyFile(dir) {
+  return path.join(dir, 'tls', 'key.pem')
 }
 
 function newToken() {

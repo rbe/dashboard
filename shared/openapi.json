@@ -3,7 +3,7 @@
   "info": {
     "title": "Dashboard",
     "version": "1.0.0",
-    "description": "HTTP API for the local markdown dashboard, a subsystem of OrgMe (docs/adr/ADR-0006.md). On its own the server listens with HTTPS on 127.0.0.1 unless --host is set, and it has no token. Under OrgMe, ORGME_SUBSYSTEM_DIR makes it listen with plain HTTP on 127.0.0.1:4173, and ORGME_TOKEN_FILE makes every route require the bearer token."
+    "description": "HTTP API for the local markdown dashboard, a subsystem of OrgMe (docs/adr/ADR-0006.md). On its own the server listens with HTTPS on 127.0.0.1 unless --host is set, and it has no token. Under OrgMe, ORGME_SUBSYSTEM_DIR makes it listen with HTTPS only on 127.0.0.1:4173 with the certificate tls/cert.pem and the key tls/key.pem of that folder, and ORGME_TOKEN_FILE makes every route require the bearer token."
   },
   "servers": [
     {
@@ -245,7 +245,7 @@
           },
           "contract": {
             "type": "integer",
-            "enum": [2]
+            "enum": [3]
           }
         }
       },
