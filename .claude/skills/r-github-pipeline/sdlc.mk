@@ -156,7 +156,7 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
 	publish-container image run stop clean gh-token gh-login \
-	ci-status ci-scope pull-request-merge skills-update-ci workflow-sync \
+	ci-status ci-log ci-scope pull-request-merge skills-update-ci workflow-sync \
 	cleanup-container-versions cleanup-actions-artifacts
 
 # $(call SDLC_LOG,job,goal)
@@ -277,7 +277,41 @@ ci-status: ## Print the CI result of HEAD (SHA=<sha>). WAIT=1 waits for the end.
 	if [ -z "$$state" ]; then echo "ci-status: no CI run for commit $$sha." >&2; exit 1; fi; \
 	if [ "$$state" != completed ]; then echo "ci-status: $$name is $$state for commit $$sha. It is not finished. $$url" >&2; exit 1; fi; \
 	echo "ci-status: $$name $$result for commit $$sha. $$url"; \
-	if [ "$$result" != success ]; then exit 1; fi
+	if [ "$$result" != success ]; then echo "ci-status: make ci-log SHA=$$sha writes the logs of the failed jobs to build/logs/." >&2; exit 1; fi
+
+# Keeps the output of the Make steps of a GitHub job log. It removes the
+# time stamps, the header of each step (command, shell:, env:), the steps
+# of actions, and the post-job cleanup after "Post job cleanup.".
+define CI_LOG_FILTER
+{ sub(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:.]*Z /, "") }
+/^Post job cleanup\./ { exit }
+/^##\[group\]Run / { keep = ($$0 ~ /^##\[group\]Run make /); head = 1; if (keep) { sub(/^##\[group\]/, "== "); print }; next }
+head && /^##\[endgroup\]/ { head = 0; next }
+head { next }
+keep { print }
+endef
+export CI_LOG_FILTER
+
+ci-log: ## Write the log of each failed job of the CI run of HEAD (SHA=<sha> or RUN=<id>) to build/logs/ci-<job>.log without GitHub lines, and print its last 40 lines
+	@set -eu; \
+	$(SDLC_GH_REPO); \
+	$(THIS_MAKE) --no-print-directory gh-image; \
+	run="$${RUN:-}"; \
+	if [ -z "$$run" ]; then \
+	  sha="$${SHA:-}"; \
+	  if [ -z "$$sha" ]; then sha=$$(git rev-parse HEAD); fi; \
+	  run=$$($(GH) api "repos/$$repo/actions/runs?head_sha=$$sha&per_page=1" --jq '.workflow_runs[0].id // empty'); \
+	fi; \
+	if [ -z "$$run" ]; then echo "ci-log: no CI run for this commit." >&2; exit 1; fi; \
+	mkdir -p build/logs; \
+	$(GH) api "repos/$$repo/actions/runs/$$run/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | "\(.id) \(.name)"' > build/logs/ci-jobs.txt; \
+	if [ ! -s build/logs/ci-jobs.txt ]; then echo "ci-log: run $$run has no failed job."; exit 0; fi; \
+	while read -r id name; do \
+	  file="build/logs/ci-$$(printf '%s' "$$name" | tr -c 'A-Za-z0-9_.-' '-').log"; \
+	  $(GH) api "repos/$$repo/actions/jobs/$$id/logs" | awk "$$CI_LOG_FILTER" > "$$file"; \
+	  echo "ci-log: job $$name failed. Log: $$file ($$(wc -l < "$$file" | tr -d ' ') lines). Its last 40 lines:"; \
+	  tail -n 40 "$$file"; \
+	done < build/logs/ci-jobs.txt
 
 ci-scope: ## Match CI: print board-only=true when the push changes only board files and the CI run of its base passed
 	@set -eu; \

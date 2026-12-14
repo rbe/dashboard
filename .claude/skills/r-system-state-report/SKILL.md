@@ -13,9 +13,9 @@ The report is successful if the reader understands each sentence on the first re
 <steps>
 1. Collect the evidence. Read before you write. Write down each thing that you cannot read or run. It goes in the section "Not verified".
    - The repository: structure, entry points, configuration, tests.
-   - The history: `git log`, and the diffs of the period that the user names. If the user names no period, use the time since the last report in `docs/reports/`, or the full history.
+   - The history: `git log`, and the diffs of the period that the user names. If the user names no period, use the time since the last report in `build/reports/`, or the full history.
    - The board, each file when it exists: the files in `docs/roadmap/`, the files in `docs/requirements/`, the ADRs in `docs/adr/`, and the history files in `docs/history/`.
-   - `build/project-gaps.md`, after you run `make project-report`, when `r-project-report` is installed. Search `build/project-report.md` with `grep` for the tests of one id. Do not read the whole file.
+   - `build/project-gaps.md`, after you run `make project-gaps`, when `r-project-report` is installed. If the owner asked for the full report, search `build/project-report.md` with `grep` for the tests of one id. Do not read the whole file.
    - The current chat, and the transcripts or notes that the user supplies.
    - The result of `make test`, and of the target that `CLAUDE.md` names for starting the system. Run each only if it changes no data and no external system. Record the real result.
 2. Read `docs/glossary.md` before you write the report.
@@ -32,7 +32,7 @@ The report is successful if the reader understands each sentence on the first re
    7. Decisions for you. Each item is a question that the human answers with a selection. Give the options, the effect of each option, and your recommendation with one reason.
    8. Glossary. One sentence with a link to `docs/glossary.md`. Copy no row. A term that the glossary has no row for is defined at its first use in the report, and `r-record` adds its row.
 4. Read `references/cold-reader.md` and run the cold-reader check.
-5. Save the report as `docs/reports/state-YYYY-MM-DD.md`. Write each id as plain text, then run `make links`. It makes each id a link.
+5. Save the report as `build/reports/state-YYYY-MM-DD.md`. Git does not hold it. Write each id as a Markdown link to its definition, relative to that file.
 6. For each choice with the board row `none` that must hold, ask `r-record` where it goes. A decision that need not hold gets no row. For each defect of section 6 and each question of section 7, ask `r-record` for a roadmap row of the kind `defect` or `question`.
 7. In the chat, give the summary, the list "Decisions for you", and the rows that `r-record` added. Do not repeat the full report.
 </steps>

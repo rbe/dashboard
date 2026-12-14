@@ -37,7 +37,7 @@ TOOLS ?= podman
 ifeq ($(value TOOLS),host)
 PYTHON_RUN = env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$(CURDIR)/src"
 else
-PYTHON_RUN = podman run --rm $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
+PYTHON_RUN = podman run --rm --quiet $(PYTHON_USERNS) --user $(PYTHON_UID):$(PYTHON_GID) \
 	-e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/work/src $(PODMAN_NET_ARGS) \
 	-v "$(CURDIR)":/work:Z -w /work \
 	$(PYTHON_RUN_ARGS) $(PYTHON_IMAGE)

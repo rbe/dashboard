@@ -41,13 +41,13 @@ BOARD_FILES ?= docs/history/ docs/roadmap/ docs/ROADMAP.md docs/proposals/
 COVERAGE_VERSION ?= 7.17.3
 DIFF_COVER_VERSION ?= 11.0.2
 
-EDITORCONFIG = podman run --rm -v "$(CURDIR)":/check:Z $(EDITORCONFIG_IMAGE)
+EDITORCONFIG = podman run --rm --quiet -v "$(CURDIR)":/check:Z $(EDITORCONFIG_IMAGE)
 
 # diff-cover needs git. This image has git and Python, so the recipe
 # installs no system package.
 DIFF_COVER_IMAGE ?= docker.io/library/python:3.13
 
-DIFF_COVER = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e REPORT $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(DIFF_COVER_IMAGE) sh -c 'set -eu; git config --global --add safe.directory /work; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "diff-cover==$(DIFF_COVER_VERSION)"; PYTHONPATH=/tmp/py python3 -m diff_cover.diff_cover_tool "$$REPORT" --diff-file build/change.diff --format markdown:build/coverage/diff.md --fail-under=0'
+DIFF_COVER = podman run --rm --quiet -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e REPORT $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(DIFF_COVER_IMAGE) sh -c 'set -eu; git config --global --add safe.directory /work; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "diff-cover==$(DIFF_COVER_VERSION)"; PYTHONPATH=/tmp/py python3 -m diff_cover.diff_cover_tool "$$REPORT" --diff-file build/change.diff --format markdown:build/coverage/diff.md --fail-under=0'
 
 # Version tags. SEMVER_RE matches vMAJOR.MINOR.PATCH (grep -E). SEMVER_MAX
 # is a pipe stage: it reads MAJOR.MINOR.PATCH lines, without the v, and
@@ -90,13 +90,13 @@ PODMAN_NET_ARGS ?=
 APM_IMAGE ?= docker.io/library/python:3.13
 APM_VERSION ?= 0.39.4
 
-APM = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e GITHUB_APM_PAT -e GITHUB_TOKEN -e GH_TOKEN $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(APM_IMAGE) sh -c 'set -eu; git config --global --add safe.directory /work; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "apm-cli==$(APM_VERSION)"; PYTHONPATH=/tmp/py exec /tmp/py/bin/apm "$$@"' apm
+APM = podman run --rm --quiet -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -e GITHUB_APM_PAT -e GITHUB_TOKEN -e GH_TOKEN $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(APM_IMAGE) sh -c 'set -eu; git config --global --add safe.directory /work; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "apm-cli==$(APM_VERSION)"; PYTHONPATH=/tmp/py exec /tmp/py/bin/apm "$$@"' apm
 
 # RUFF is the formatter and the linter of Python. COVERAGE_PYTHON runs a
 # Python script with the package coverage, such as cover_tests.py of
 # r-project-report. A command variable of a project uses them.
-RUFF = podman run --rm -v "$(CURDIR)":/io:Z -w /io $(RUFF_IMAGE)
-COVERAGE_PYTHON = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(PYTHON_IMAGE) sh -c 'set -eu; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "coverage==$(COVERAGE_VERSION)"; PYTHONPATH=/tmp/py exec python3 "$$@"' python3
+RUFF = podman run --rm --quiet -v "$(CURDIR)":/io:Z -w /io $(RUFF_IMAGE)
+COVERAGE_PYTHON = podman run --rm --quiet -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w /work $(PYTHON_IMAGE) sh -c 'set -eu; pip install --disable-pip-version-check --root-user-action=ignore -q --target /tmp/py "coverage==$(COVERAGE_VERSION)"; PYTHONPATH=/tmp/py exec python3 "$$@"' python3
 
 # TOOL_RUN runs the image of a tool that no language skill covers, such as
 # PHP, with the project at /work: $(TOOL_RUN) IMAGE COMMAND. TOOL_RUN_ARGS
@@ -105,7 +105,7 @@ COVERAGE_PYTHON = podman run --rm -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 $(PO
 # change it: a project that runs such a tool from the PATH sets its own
 # command.
 TOOL_RUN_ARGS ?=
-TOOL_RUN = podman run --rm $(TOOL_RUN_ARGS) -v "$(CURDIR)":/work:Z -w /work
+TOOL_RUN = podman run --rm --quiet $(TOOL_RUN_ARGS) -v "$(CURDIR)":/work:Z -w /work
 
 # The Podman API socket of this user, for a tool that starts containers,
 # such as a Testcontainers test or an image build in a test. On a Mac,

@@ -22,7 +22,7 @@ This skill is the order of the other skills. Each skill named in a step owns the
 6. Run `r-project-setup` in setup mode. If the language has no installed skill, no template exists. Stop, name the language, and ask the owner whether to write the Makefile by hand.
 7. If the project publishes through GitHub, run `r-github-pipeline` in setup mode. Check that `make test` runs the tests after the include changed. Commit and push.
 8. Ask `r-record` to write each rule that the project already follows. If the code already breaks a rule of an installed skill or of an ADR, that break gets a roadmap row of the kind `defect`. A requirement row with no test is allowed in this run, and `make project-report` lists it. Commit and push.
-9. Run the six gates, then `make ids`, `make toon`, `make links-check`, and `make project-report`. If the project has a workflow, also run `make ci`. If a target fails, stop and fix the cause. Leave each check as strict as it was, and skip none. On the default branch the diff is empty, so `make coverage` reports no line and is only a smoke check.
+9. Run the six gates, then `make ids`, `make toon`, `make links-check`, and `make project-gaps`. If the project has a workflow, also run `make ci`. If a target fails, stop and fix the cause. Leave each check as strict as it was, and skip none. On the default branch the diff is empty, so `make coverage` reports no line and is only a smoke check.
 10. Run `git ls-remote --tags` with the URL of the `git:` source of the collection in `apm.yml`. If the source is `owner/name`, the URL is `https://github.com/owner/name`. If the source is another form, skip this step. If the command lists a tag, read `references/skill-version.md`.
 11. Write the reply in this order:
     - what the project is;

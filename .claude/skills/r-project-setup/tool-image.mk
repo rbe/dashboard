@@ -50,14 +50,21 @@ TOOL_IMAGE_SUM = $(shell { cat "$(TOOL_CONTAINERFILE)" $(TOOL_IMAGE_INPUTS); pri
 ifneq ($(strip $(TOOL_CONTAINERFILE)),)
 TOOL_IMAGE ?= localhost/$(IMAGE_NAME)-tools:$(TOOL_IMAGE_SUM)
 # A failed build or load exits the recipe shell, also inside an && list,
-# where set -e does not stop the shell.
+# where set -e does not stop the shell. Outside CI (LOG_QUIET of
+# contract.mk is 1), the build or load writes its output to
+# build/logs/tool-image.log and prints one line. A failure prints the end
+# of that log.
+TOOL_IMAGE_LOG = build/logs/tool-image.log
 TOOL_IMAGE_ENSURE ?= podman image exists "$(TOOL_IMAGE)" || { \
-	if [ -n "$(TOOL_IMAGE_TAR)" ] && [ -f "$(TOOL_IMAGE_TAR)" ]; then \
-		podman load -i "$(TOOL_IMAGE_TAR)"; \
+	mkdir -p build/logs; \
+	{ if [ -n "$(TOOL_IMAGE_TAR)" ] && [ -f "$(TOOL_IMAGE_TAR)" ]; then \
+		podman load -q -i "$(TOOL_IMAGE_TAR)"; \
 	else \
 		podman build $(PODMAN_NET_ARGS) $(TOOL_IMAGE_BUILD_ARGS) -t "$(TOOL_IMAGE)" -f "$(TOOL_CONTAINERFILE)" "$(TOOL_IMAGE_CONTEXT)" \
-		&& if [ -n "$(TOOL_IMAGE_TAR)" ]; then mkdir -p "$$(dirname "$(TOOL_IMAGE_TAR)")" && podman save -o "$(TOOL_IMAGE_TAR)" "$(TOOL_IMAGE)"; fi; \
-	fi; } || exit 1
+		&& if [ -n "$(TOOL_IMAGE_TAR)" ]; then mkdir -p "$$(dirname "$(TOOL_IMAGE_TAR)")" && podman save -q -o "$(TOOL_IMAGE_TAR)" "$(TOOL_IMAGE)"; fi; \
+	fi; } $(if $(filter 1,$(LOG_QUIET)),> "$(TOOL_IMAGE_LOG)" 2>&1) \
+	|| { $(if $(filter 1,$(LOG_QUIET)),tail -n $(or $(LOG_TAIL),40) "$(TOOL_IMAGE_LOG)" >&2;) printf '%s\n' "tool-image: $(TOOL_IMAGE) failed.$(if $(filter 1,$(LOG_QUIET)), Log: $(TOOL_IMAGE_LOG))" >&2; exit 1; }; \
+	printf '%s\n' "tool-image: $(TOOL_IMAGE) ready.$(if $(filter 1,$(LOG_QUIET)), Log: $(TOOL_IMAGE_LOG))"; }
 else
 TOOL_IMAGE ?=
 TOOL_IMAGE_ENSURE ?= true

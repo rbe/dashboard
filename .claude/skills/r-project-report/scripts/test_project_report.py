@@ -999,7 +999,7 @@ def tag_problems(lines):
 class SkillShapeTest(unittest.TestCase):
     def test_each_skill_refers_to_the_general_rules_in_one_line(self):
         """id: R-76"""
-        self.assertEqual(len(skill_files()), 25)
+        self.assertEqual(len(skill_files()), 27)
         for path in skill_files():
             text = path.read_text(encoding="utf-8")
             self.assertEqual(text.count(ONE_LINE), 1, path)
@@ -1346,11 +1346,12 @@ class ProjectReportTest(unittest.TestCase):
         """id: R-3"""
         for name in ("r-review", "r-project-setup", "r-project-report"):
             text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
-            self.assertIn("`make project-report`", text)
+            self.assertIn("`make project-gaps`", text)
         report = (ROOT / "skills" / "r-project-report" / "SKILL.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("`make project-report` writes `build/project-report.md`", report)
+        self.assertIn("`make project-gaps` writes only `build/project-gaps.md`", report)
+        self.assertIn("`make project-report` writes that file and", report)
         for text in general_rules():
             self.assertIn(
                 "Hand-editing a file that a Make target writes is a defect.", text
@@ -1359,6 +1360,30 @@ class ProjectReportTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("\nproject-report:", contract)
+        self.assertIn("\nproject-gaps:", contract)
+
+    def test_only_the_owner_starts_the_full_report(self):
+        """id: R-2026-12-13-jvt"""
+        mk = (ROOT / "skills" / "r-project-report" / "report.mk").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("\nproject-report: project-gaps ##", mk)
+        gaps = mk.split("\nproject-gaps:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("$(PROJECT_REPORT_CMD) --gaps > build/project-gaps.md.tmp", gaps)
+        self.assertNotIn("build/project-report.md", gaps)
+        for name in (
+            "r-review",
+            "r-onboard",
+            "r-project-setup",
+            "r-system-state-report",
+        ):
+            text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("`make project-gaps`", text, name)
+            self.assertNotRegex(text, r"(?m)^\d+\. Run `make project-report`", name)
+        report = (ROOT / "skills" / "r-project-report" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Only when the owner asks for the full report", report)
 
     def test_this_repository_report_maps_the_requirements_list(self):
         """id: R-3"""
@@ -1659,18 +1684,38 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
             self.assertIn(f"The diagram is `docs/diagrams/{name}`.", section)
             self.assertIn("\n1. ", section)
 
-    def test_the_version_has_a_release_note_and_every_report_is_listed(self):
-        """id: R-204"""
-        apm = (ROOT / "apm.yml").read_text(encoding="utf-8")
-        version = re.search(r"^version:\s*(\d+\.\d+\.\d+)\s*$", apm, re.M).group(1)
-        releases = ROOT / "docs" / "releases"
-        self.assertTrue((releases / f"v{version}.md").is_file())
-        self.assertIn(f"| v{version} |", (releases / "README.md").read_text("utf-8"))
-        reports = ROOT / "docs" / "reports"
-        listing = (reports / "README.md").read_text(encoding="utf-8")
-        for path in sorted(reports.glob("*.md")):
-            if path.name != "README.md":
-                self.assertIn(f"]({path.name})", listing)
+    def report_skill_writes_into_build(self, name, path):
+        text = self.skill_text(name)
+        self.assertIn(f"Save it as `{path}`.", text)
+        self.assertIn("Use only when the owner asks for", text)
+        self.assertIn("Git does not hold it.", text)
+        self.assertNotIn("docs/reports", text)
+
+    def test_the_adoption_report_is_written_into_build_on_request(self):
+        """id: R-2026-12-13-dn7"""
+        self.report_skill_writes_into_build(
+            "r-adoption-report", "build/reports/adoption-YYYY-MM-DD.md"
+        )
+        text = self.skill_text("r-adoption-report")
+        self.assertIn("`DISPATCH_REPOS`", text)
+        self.assertIn("- Change no project and no file of this collection.", text)
+
+    def test_the_token_cost_report_is_written_into_build_on_request(self):
+        """id: R-2026-12-13-93f"""
+        self.report_skill_writes_into_build(
+            "r-token-cost-report", "build/reports/token-cost-YYYY-MM-DD.md"
+        )
+        text = self.skill_text("r-token-cost-report")
+        self.assertIn("Name it and its limits in the report.", text)
+        self.assertIn("- Do not mix tokenizers in one table.", text)
+
+    def test_the_state_report_is_written_into_build(self):
+        """id: R-74"""
+        text = self.skill_text("r-system-state-report")
+        self.assertIn(
+            "5. Save the report as `build/reports/state-YYYY-MM-DD.md`.", text
+        )
+        self.assertNotIn("docs/reports", text)
 
     def skill_text(self, name):
         return (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
@@ -1803,6 +1848,50 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
                 "`r-skills-review`", (ROOT / name).read_text(encoding="utf-8")
             )
 
+    def run_gh_image(self, build_status, *args):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        fake = root / "fakebin"
+        fake.mkdir()
+        (fake / "podman").write_text(
+            '#!/bin/sh\ncase "$1" in\n  image) exit 1 ;;\n'
+            "  build) cat > /dev/null; i=1; while [ $i -le 50 ]; do\n"
+            f"    echo step $i; i=$((i+1)); done; exit {build_status} ;;\nesac\n",
+            encoding="utf-8",
+        )
+        (fake / "podman").chmod(0o755)
+        (root / "Makefile").write_text(
+            f"include {self.PIPELINE / 'gh.mk'}\n", encoding="utf-8"
+        )
+        env = {k: v for k, v in os.environ.items() if k not in ("TOOLS", "MAKEFLAGS")}
+        env["PATH"] = f"{fake}:{env['PATH']}"
+        result = subprocess.run(
+            ["make", "--no-print-directory", "gh-image", *args],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return root, result
+
+    def test_a_quiet_github_cli_image_build_writes_a_log_file(self):
+        """id: R-2026-12-13-apt"""
+        root, result = self.run_gh_image(0, "LOG_QUIET=1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("step 1", result.stdout + result.stderr)
+        self.assertIn("built. Log: build/logs/gh-image.log", result.stderr)
+        log = (root / "build" / "logs" / "gh-image.log").read_text(encoding="utf-8")
+        self.assertIn("step 50", log)
+        root, result = self.run_gh_image(1, "LOG_QUIET=1", "LOG_TAIL=5")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("step 50", result.stderr)
+        self.assertNotIn("step 45\n", result.stderr)
+        self.assertIn("gh-image: the build failed.", result.stderr)
+        root, result = self.run_gh_image(0, "LOG_QUIET=0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("step 1\n", result.stderr)
+
     def test_the_github_cli_runs_in_podman_with_the_token_of_the_environment(self):
         """id: R-99"""
         sdlc = (self.PIPELINE / "sdlc.mk").read_text(encoding="utf-8")
@@ -1817,7 +1906,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", gh_mk)
         self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
-        self.assertEqual(sdlc.count("$(GH) api"), 13)
+        self.assertEqual(sdlc.count("$(GH) api"), 16)
         self.assertEqual(gh_mk.count("$(GH) api"), 2)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
@@ -1990,7 +2079,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn('if [ "$(HOST_PORT)" -le 1024 ]', container)
         skill = (self.PIPELINE / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn(
-            "- A container uses port 8443 inside for https and 8080 for http.",
+            "- A container serves https only, on port 8443 inside by default.",
             skill,
         )
         self.assertIn("from 8444 on, so no two projects share a port", skill)
@@ -2285,7 +2374,9 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         )
         self.assertIn("runs `build/<name> $(BIN_SMOKE_ARGS)` in the Go image", doc)
         container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
-        self.assertIn('podman run --rm "$(LOCAL_IMAGE)" $(SMOKE_ARGS)', container)
+        self.assertIn(
+            'podman run --rm --quiet "$(LOCAL_IMAGE)" $(SMOKE_ARGS)', container
+        )
         image = (self.PIPELINE / "templates" / "Makefile.image").read_text(
             encoding="utf-8"
         )
@@ -2483,7 +2574,8 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         status = sdlc.split("\nci-status: ## ")[1].split("\n\n")[0]
         self.assertIn('$(GH) run list -R "$$repo" --commit "$$sha"', status)
         self.assertIn('"$${WAIT:-}" != 1', status)
-        self.assertIn('if [ "$$result" != success ]; then exit 1; fi', status)
+        self.assertIn('if [ "$$result" != success ]; then echo ', status)
+        self.assertTrue(status.endswith(" >&2; exit 1; fi"))
         opened = gh_mk.split("\npull-request: ## ")[1].split("\n\n")[0]
         self.assertIn("$(SDLC_BRANCH)", opened)
         self.assertIn('$(GH) api "repos/$$repo/pulls?head=', opened)
@@ -2837,6 +2929,84 @@ class CiScopeRecipeTest(unittest.TestCase):
                 )
 
 
+FAKE_CI_LOG_GH = """\
+#!/bin/sh
+case "$2" in
+    *"actions/runs?head_sha=s1"*) echo 77 ;;
+    *"actions/runs/77/jobs"*) echo "5 test" ;;
+    *"actions/jobs/5/logs") cat "$(dirname "$0")/job.log" ;;
+    *) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+"""
+
+FAKE_CI_JOB_LOG = """\
+2026-12-13T12:35:17.5189227Z ##[group]Run actions/checkout@v7
+2026-12-13T12:35:17.5189227Z with:
+2026-12-13T12:35:17.5189227Z ##[endgroup]
+2026-12-13T12:35:18.0000000Z Syncing repository: o/r
+2026-12-13T12:35:19.0000000Z ##[group]Run make test
+2026-12-13T12:35:19.0000000Z make test
+2026-12-13T12:35:19.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-13T12:35:19.0000000Z env:
+2026-12-13T12:35:19.0000000Z   IMAGE: ghcr.io/o/r
+2026-12-13T12:35:19.0000000Z ##[endgroup]
+2026-12-13T12:35:20.0000000Z test: failed in 3 s.
+2026-12-13T12:35:20.0000000Z ##[error]Process completed with exit code 2.
+2026-12-13T12:35:21.0000000Z Post job cleanup.
+2026-12-13T12:35:21.0000000Z [command]/usr/bin/git version
+"""
+
+
+class CiLogRecipeTest(unittest.TestCase):
+    """Runs the real ci-log recipe of sdlc.mk in sh against a fake gh."""
+
+    def test_the_log_of_a_failed_job_keeps_only_the_make_steps(self):
+        """id: R-2026-12-13-pms"""
+        text = PIPELINE_MK.read_text(encoding="utf-8")
+        program = text.split("define CI_LOG_FILTER\n")[1].split("\nendef")[0]
+        self.assertIn("\nexport CI_LOG_FILTER\n", text)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            gh = root / "bin" / "gh"
+            gh.write_text(FAKE_CI_LOG_GH, encoding="utf-8")
+            gh.chmod(0o755)
+            (root / "bin" / "job.log").write_text(FAKE_CI_JOB_LOG, encoding="utf-8")
+            shell = expand_make_recipe(
+                "ci-log",
+                {
+                    "SDLC_GH_REPO": "repo=o/r",
+                    "THIS_MAKE": "true",
+                    "GH": str(gh),
+                },
+            )
+            environment = {
+                "PATH": os.environ["PATH"],
+                "SHA": "s1",
+                "CI_LOG_FILTER": program.replace("$$", "$"),
+            }
+            result = subprocess.run(
+                ["sh", "-c", shell],
+                cwd=tmp,
+                env=environment,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            log = (root / "build" / "logs" / "ci-test.log").read_text()
+        self.assertEqual(
+            log,
+            "== Run make test\n"
+            "test: failed in 3 s.\n"
+            "##[error]Process completed with exit code 2.\n",
+        )
+        self.assertIn(
+            "ci-log: job test failed. Log: build/logs/ci-test.log", result.stdout
+        )
+        status = text.split("\nci-status: ## ")[1].split("\n\n")[0]
+        self.assertIn("make ci-log SHA=$$sha", status)
+
+
 class CleanupRecipeTest(unittest.TestCase):
     """Runs the real recipes of sdlc.mk in sh against a fake GitHub CLI."""
 
@@ -3034,6 +3204,7 @@ HELP_GROUP_OF = {
     "check-docs": "Gates",
     "ci": "Gates",
     "project-report": "Board",
+    "project-gaps": "Board",
     "board-numbers": "Board",
     "toon": "Board",
     "toon-check": "Board",
@@ -3058,6 +3229,7 @@ HELP_GROUP_OF = {
     "publish-container": "Delivery",
     "multiarch-host": "Delivery",
     "ci-status": "Delivery",
+    "ci-log": "Delivery",
     "ci-scope": "Delivery",
     "pull-request": "Delivery",
     "pull-request-merge": "Delivery",
@@ -3529,6 +3701,41 @@ class LanguageIncludeFileTest(unittest.TestCase):
             self.assertRegex(text, rf"(?m)^_container-{target}:")
         self.assertIn("_container-pod-test: POD = $(POD_TEST_POD)", text)
         self.assertIn("_container-pod-test: image", text)
+
+    def test_the_smoke_check_writes_its_output_to_a_log(self):
+        """id: R-2026-12-13-2ws"""
+        text = self.read("r-github-pipeline/container.mk")
+        recipe = text.split("\nimage-ci: ## ")[1].split("\n\n")[0]
+        self.assertIn("if ! ( $(SMOKE_CMD) ) > build/logs/smoke.log 2>&1; then", recipe)
+        self.assertIn("cat build/logs/smoke.log >&2;", recipe)
+        self.assertIn('"smoke: failed. Log: build/logs/smoke.log" >&2;', recipe)
+        self.assertIn("smoke: passed. Log: build/logs/smoke.log", recipe)
+        self.assertNotRegex(recipe, r"(?m)^\t\$\(SMOKE_CMD\); \\$")
+
+    def test_each_podman_run_of_a_tool_image_is_quiet(self):
+        """id: R-2026-12-13-3u4"""
+        files = sorted((ROOT / "skills").glob("*/*.mk")) + [
+            ROOT / "skills" / "r-go" / "templates" / "Makefile.golang"
+        ]
+        runs = 0
+        for path in files:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.lstrip().startswith("#") or "podman run" not in line:
+                    continue
+                for match in re.finditer(r"podman run ", line):
+                    if line[match.start() - 1] == '"':
+                        continue
+                    runs += 1
+                    rest = line[match.end() - 1 :]
+                    self.assertRegex(
+                        rest, r"^ (--rm |-d )?--quiet ", f"{path.name}: {line}"
+                    )
+        self.assertGreater(runs, 20)
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"podman (save|load) (?!-q )", path.name)
+        launcher = self.read("r-github-pipeline/templates/launcher.sh")
+        self.assertNotIn("--quiet", launcher)
 
     def test_the_pipeline_node_template_gives_node_mk_the_image_it_needs(self):
         """id: R-122"""

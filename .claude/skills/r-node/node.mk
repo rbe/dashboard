@@ -46,7 +46,7 @@ NODE_DEV_TOOLS ?= prettier eslint @eslint/js globals
 NODE_RUN_ARGS ?=
 NODE_WORKDIR ?= /work
 NODE_USER ?= --user $(PYTHON_UID):$(PYTHON_GID)
-NODE ?= podman run --rm $(if $(strip $(NODE_USER)),$(PYTHON_USERNS) $(NODE_USER)) -e HOME=/tmp -e CI \
+NODE ?= podman run --rm --quiet $(if $(strip $(NODE_USER)),$(PYTHON_USERNS) $(NODE_USER)) -e HOME=/tmp -e CI \
 	-e NODE_V8_COVERAGE -e npm_config_cache=/tmp/npm-cache \
 	-e npm_config_update_notifier=false $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w $(NODE_WORKDIR) \
 	$(NODE_RUN_ARGS) $(NODE_IMAGE)
