@@ -2,17 +2,18 @@
 
 ## Jobs
 
-The job ids are `setup`, `build`, `test`, `docs` when the repository renders docs (the Docs blocks of the template), `publish-container`, `skills-update`, and `report`. `skills-update` stands apart from the graph below: it needs no job, and `report` does not wait for it.
+The job ids are `setup`, `build`, `test`, `docs` when the repository renders docs (the Docs blocks of the template), `publish-container`, `skills-update`, `report`, and `skills-merge`. `skills-update` stands apart from the graph below: it needs no job, and `report` does not wait for it. `skills-merge` needs `report` and runs only on a branch `ralfskills-vX.Y.Z`.
 
 ```
 setup ──┬── build ──┬── publish-container ──┐
-        ├── test ───┘                       ├── report
+        ├── test ───┘                       ├── report ── skills-merge
         └── docs ───────────────────────────┘
 ```
 
 - `test` runs beside `build`. The `test` job runs `make test`. `docs` runs beside them, needs `setup`, runs `make docs`, and uploads `build/docs` as the artifact `docs` for 14 days and its logs as `report-docs`.
 - `setup` uploads the directory `build/deps/` as the artifact `deps` (the Deps blocks). A project whose `make setup` packs its dependencies there, such as Node with `node_modules.tar` or Python, keeps these blocks, and `build`, `test`, and `docs` download the artifact into `build/deps`.
-- `report` has `if: ${{ !cancelled() && github.event_name != 'schedule' && inputs.job != 'skills-update' }}` and is the last job.
+- `report` has `if: ${{ !cancelled() && github.event_name != 'schedule' && inputs.job != 'skills-update' }}` and is the last job, except for `skills-merge`.
+- `skills-merge` runs when the branch starts with `ralfskills-v`, `report` passed, and the run is a push or a dispatch of the job `report`. It runs `make skills-merge-ci` with the environment and the permissions of `skills-update`, and with `CHECK_SKIP: skills-merge`. So an update pull request merges at the end of its own CI run and does not wait for the scheduled run (R-2026-12-14-2n9).
 - `setup` runs `make cleanup-actions-artifacts` before it uploads.
 - `setup` checks out the full history and then runs `make ci-scope`. The job output `board-only` comes from that step.
 - If a push changes only the files of `CI_BOARD_FILES` and the CI run of its base commit passed, `setup` skips `make setup`. Then `build` and `test` skip, and `publish-*` skips with them.

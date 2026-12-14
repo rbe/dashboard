@@ -1906,7 +1906,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", gh_mk)
         self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
-        self.assertEqual(sdlc.count("$(GH) api"), 16)
+        self.assertEqual(sdlc.count("$(GH) api"), 17)
         self.assertEqual(gh_mk.count("$(GH) api"), 2)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
@@ -3244,6 +3244,7 @@ HELP_GROUP_OF = {
     "skills-update": "Tools",
     "skills-bump": "Tools",
     "skills-update-ci": "Delivery",
+    "skills-merge-ci": "Delivery",
     "workflow-sync": "Delivery",
     "run": "Delivery",
     "stop": "Delivery",
