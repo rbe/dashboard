@@ -391,3 +391,27 @@ jobs:
           path: build/report
           if-no-files-found: error
           retention-days: 14
+
+  # The merge of a RalfSkills update pull request at the end of its own
+  # CI run. It runs only on a branch ralfskills-vX.Y.Z, after report
+  # passed, and merges when every other check of the head passed.
+  skills-merge:
+    needs: report
+    if: >-
+      startsWith(github.ref_name, 'ralfskills-v') && needs.report.result == 'success' &&
+      (github.event_name == 'push' || inputs.job == 'report')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: make skills-merge-ci
+        env:
+          GH_TOKEN: ${{ secrets.SKILLS_TOKEN || github.token }}
+          SKILLS_TOKEN_SET: ${{ secrets.SKILLS_TOKEN != '' }}
+          CHECKS_TOKEN: ${{ github.token }}
+          SKILLS_AUTO_MERGE: ${{ vars.SKILLS_AUTO_MERGE }}
+          CHECK_SKIP: skills-merge

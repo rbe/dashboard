@@ -156,7 +156,7 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 # directory cannot satisfy the build target.
 .PHONY: help version check-tag ci report setup build test docs publish-tags \
 	publish-container image run stop clean gh-token gh-login \
-	ci-status ci-log ci-scope pull-request-merge skills-update-ci workflow-sync \
+	ci-status ci-log ci-scope pull-request-merge skills-update-ci skills-merge-ci workflow-sync \
 	cleanup-container-versions cleanup-actions-artifacts
 
 # $(call SDLC_LOG,job,goal)
@@ -209,10 +209,11 @@ endef
 # check name counts, so a new run replaces a failed run of the same job.
 # CHECKS_TOKEN, when set, reads the check runs in place of GH_TOKEN: a
 # fine-grained token has no Checks permission, so the workflow passes its
-# own token with checks: read. Needs $repo, $sha, and tab.
+# own token with checks: read. CHECK_SKIP names one check that does not
+# count: the job that runs the count itself. Needs $repo, $sha, and tab.
 define SDLC_CHECK_COUNTS
 raw=$$(GH_TOKEN="$${CHECKS_TOKEN:-$${GH_TOKEN:-}}" $(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, (.started_at // ""), .status, (.conclusion // "")] | @tsv'); \
-counts=$$(printf '%s\n' "$$raw" | sort -t "$$tab" -k1,1 -k2,2r | awk -F "$$tab" 'NF && !seen[$$1]++ { t++; if ($$3 != "completed") p++; else if ($$4 != "success" && $$4 != "skipped" && $$4 != "neutral") f++ } END { print t + 0, p + 0, f + 0 }'); \
+counts=$$(printf '%s\n' "$$raw" | sort -t "$$tab" -k1,1 -k2,2r | awk -F "$$tab" -v skip="$${CHECK_SKIP:-}" 'NF && $$1 != skip && !seen[$$1]++ { t++; if ($$3 != "completed") p++; else if ($$4 != "success" && $$4 != "skipped" && $$4 != "neutral") f++ } END { print t + 0, p + 0, f + 0 }'); \
 set -- $$counts; total=$$1; pending=$$2; failed=$$3
 endef
 
@@ -381,6 +382,24 @@ skills-update-ci: ## Match CI: merge the open RalfSkills update pull request whe
 	tab=$$(printf '\t'); \
 	row=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref, ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
 	if [ -n "$$row" ]; then $(SKILLS_UPDATE_MERGE); else $(SKILLS_UPDATE_OPEN); fi
+
+# skills-merge-ci runs in the job skills-merge, at the end of the CI run
+# of a branch ralfskills-vX.Y.Z (R-2026-12-14-2n9). It merges the update
+# pull request of that branch with SKILLS_UPDATE_MERGE as soon as its own
+# CI passed, so the merge does not wait for the next scheduled run.
+# CHECK_SKIP=skills-merge keeps the running job out of the count.
+# help-group: Delivery
+skills-merge-ci: ## Match CI: merge the RalfSkills update pull request of this branch when its checks passed
+	@set -eu; \
+	def="$${SDLC_DEFAULT_BRANCH:-$(DEFAULT_BRANCH)}"; \
+	branch="$${GITHUB_REF_NAME:-$$(git rev-parse --abbrev-ref HEAD)}"; \
+	case "$$branch" in ralfskills-v*) ;; *) echo "skills-merge-ci: the branch '$$branch' is no RalfSkills update branch. Nothing merged."; exit 0 ;; esac; \
+	$(SDLC_GH_REPO); \
+	$(THIS_MAKE) --no-print-directory gh-image; \
+	tab=$$(printf '\t'); \
+	row=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$$def&state=open" --jq '.[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref, ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
+	if [ -z "$$row" ]; then echo "skills-merge-ci: no open pull request from $$branch. Nothing merged."; exit 0; fi; \
+	$(SKILLS_UPDATE_MERGE)
 
 # $(call SKILLS_UPDATE_START_CI,ref,what). A push or a merge made with
 # SKILLS_TOKEN starts a normal CI run. One made with the token of the
