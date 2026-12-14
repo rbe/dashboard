@@ -3263,6 +3263,7 @@ HELP_GROUP_OF = {
     "jvm-tooling": "Tools",
     "podman-socket": "Tools",
     "tool-image": "Tools",
+    "tool-image-prune": "Tools",
     "install": "Delivery",
     "uninstall": "Delivery",
     "launcher-check": "Delivery",

@@ -395,10 +395,13 @@ jobs:
   # The merge of a RalfSkills update pull request at the end of its own
   # CI run. It runs only on a branch ralfskills-vX.Y.Z, after report
   # passed, and merges when every other check of the head passed.
+  # !cancelled() is needed: without a status function, GitHub adds
+  # success(), which is false when a job before report was skipped, such
+  # as publish-container.
   skills-merge:
     needs: report
     if: >-
-      startsWith(github.ref_name, 'ralfskills-v') && needs.report.result == 'success' &&
+      !cancelled() && startsWith(github.ref_name, 'ralfskills-v') && needs.report.result == 'success' &&
       (github.event_name == 'push' || inputs.job == 'report')
     runs-on: ubuntu-26.04
     permissions:
