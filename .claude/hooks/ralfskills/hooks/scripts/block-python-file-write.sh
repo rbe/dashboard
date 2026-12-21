@@ -4,7 +4,7 @@
 #
 # The pattern is read_text(), then replace(), then write_text(). It rebuilds
 # the unique-match contract of the edit tool without its atomicity. In
-# rbe/emailtodisk such a script wrote a module and then crashed on its check,
+# a project such a script wrote a module and then crashed on its check,
 # so the module could not be imported. The edit tool fails before it writes.
 #
 # The hook refuses a Python command (python, python3, uv run python, or

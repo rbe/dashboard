@@ -54,7 +54,8 @@ BUILD_CMD += && $(MAKE) --no-print-directory image-ci
 # as dist/, together with the Containerfile. make image and
 # publish-container build the image from that context. The image holds
 # the output that the tests ran against, never a second compile of the
-# source.
+# source. The cp line copies the root Containerfile. A project that keeps
+# its Containerfile in another folder copies that file.
 CONTAINERFILE = build/image-context/Containerfile
 IMAGE_CONTEXT = build/image-context
 IMAGE_PREPARE = rm -rf build/image-context; \
@@ -91,10 +92,10 @@ PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 # and keep this block after the commands of the language template.
 # PORT is the port inside the container: 8443 for https, 8080 for http.
 # HOST_PORT is the port of the host that `make run` and the launcher
-# bind. Take the row of the project in references/ports.md of
-# r-github-pipeline, so no two projects share a port.
+# bind. Set a free port from 8444 on, so no two projects share a port.
+# references/ports.md of r-github-pipeline holds the port rules.
 PORT ?= 8443
-HOST_PORT ?= 8444
+HOST_PORT ?=
 # The smoke check of make build is the HTTP smoke check of container.mk.
 # SMOKE_PATH switches it on. It starts the image, reads the API path
 # until the body holds SMOKE_NEEDLE, and checks the page at /. curl runs

@@ -872,7 +872,6 @@ class GeneralRulesTest(unittest.TestCase):
                 "That model is Opus, and Fable only when the owner asks for Fable.",
                 "Sonnet implements normal work.",
                 "Haiku implements mechanical work.",
-                "re-checks each claim of an agent",
                 "fails twice on one step",
                 "names no model and has no `model:` field",
                 "names a model alias",
@@ -912,9 +911,17 @@ class GeneralRulesTest(unittest.TestCase):
             self.assertLess(
                 contract.index("\nQuestions:\n"), contract.index("\nExample.")
             )
-            self.assertIn("Never write a bare id.", contract, name)
             self.assertIn("as a Markdown link to its definition", contract, name)
-            self.assertIn("Recommend one choice.", contract, name)
+            for moved in (
+                "The first sentence states the understood intent.",
+                "Never write a bare id.",
+            ):
+                self.assertNotIn(moved, contract, name)
+            self.assertIn(
+                "The general system prompt of `rbe/system-prompt` owns the rules",
+                contract,
+                name,
+            )
 
     def test_the_general_rules_name_the_interface_and_the_start_of_a_task(self):
         """id: R-75"""

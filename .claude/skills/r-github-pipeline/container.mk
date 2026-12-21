@@ -70,8 +70,8 @@
 #                 project serves https only. The port is above 1024, so
 #                 the image needs no root user to bind it
 #   HOST_PORT     the port of the host that run and the launcher bind.
-#                 No default: each project takes its own port from
-#                 references/ports.md, so no two projects share one.
+#                 No default: each project sets its own port, so no
+#                 two projects share one (references/ports.md).
 #                 It must be above 1024, so no root privileges are
 #                 needed. run fails before the build when it is empty or
 #                 lower. A command-line tool leaves it empty
@@ -381,7 +381,7 @@ stop: ## Remove the pod and the container that run started
 
 check-host-port:
 	@set -eu; \
-	case "$(HOST_PORT)" in '') printf '%s\n' "run: set HOST_PORT before the include. references/ports.md of r-github-pipeline gives each project its port." >&2; exit 1 ;; *[!0-9]*) printf '%s\n' "run: HOST_PORT '$(HOST_PORT)' is not a number." >&2; exit 1 ;; esac; \
+	case "$(HOST_PORT)" in '') printf '%s\n' "run: set HOST_PORT before the include. references/ports.md of r-github-pipeline holds the port rules." >&2; exit 1 ;; *[!0-9]*) printf '%s\n' "run: HOST_PORT '$(HOST_PORT)' is not a number." >&2; exit 1 ;; esac; \
 	if [ "$(HOST_PORT)" -le 1024 ]; then printf '%s\n' "run: HOST_PORT $(HOST_PORT) must be above 1024, so no root privileges are needed." >&2; exit 1; fi
 
 endif

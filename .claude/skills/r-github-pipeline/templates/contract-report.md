@@ -44,7 +44,7 @@ The include is `.claude/skills/r-github-pipeline/sdlc.mk`. A root `sdlc.mk` is o
 | Uploads set `retention-days`: 1 for intermediates, 14 for `report` and rendered docs | | |
 | The Makefile includes `.claude/skills/r-github-pipeline/sdlc.mk` before any target and leaves `project.mk` out | | |
 | Runner is `ubuntu-26.04` | | |
-| `docs/pipeline-rules.md`, `Containerfile`, `.containerignore`, `.gitignore`, and `Makefile` are present. The image excludes development files and `data/` | | |
+| `docs/pipeline-rules.md`, the image Containerfile that `IMAGE_PREPARE` copies, `.containerignore`, `.gitignore`, and `Makefile` are present. The image excludes development files and `data/` | | |
 | Each divergence names the rule, what differs, and why. None is a match | | |
 | No `.ONESHELL`, no Make 4 function, no shell-script wrapper. GNU Make 3.81 | | |
 

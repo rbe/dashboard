@@ -21,6 +21,7 @@ The general rules in `CLAUDE.md` apply.
    Stop when the change would break one of them.
 4. If the files in hand have two languages, split them into two disjoint file sets. Finish one set before you edit the other.
 5. Write the change, and write a unit test for each behaviour change.
+   Give a part of normal work to the agent `r-implementer`, and a part of mechanical work to `r-mechanical`. Each brief names the goal, the files the agent owns, and the check that accepts the work. Run that check yourself before you accept the part.
    Stop when one target runs both unit tests and integration tests.
 6. Give each test its `id:` line. The test rules of `r-record` state which id the line names and the form of the line in each language.
    If a test has no ADR and no requirement row to name, ask `r-record` where the choice goes, and name the new id.

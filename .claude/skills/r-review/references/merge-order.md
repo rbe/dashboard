@@ -24,14 +24,14 @@ A pull request that pins a commit of a pull request that is not merged opens as 
 ```markdown
 ## Merge order
 
-Merge after: rbe/ernaehrung#41
+Merge after: OWNER/library#41
 
 This pull request is step 3 of 5. It waits for step 2.
 
-1. Owner: give `rbe/finanzdesk` read access to `rbe/ernaehrung` as the secret `DEPS_TOKEN`.
-2. Merge rbe/ernaehrung#41 with a merge commit. Do not squash: step 3 pins its commit `241be99`.
-3. Merge rbe/finanzdesk#123 (this pull request). It stays a draft until step 2 is merged. The agent marks it ready.
-4. Owner, on the own machine, in `rbe/ernaehrung` on `master`:
+1. Owner: give `OWNER/app` read access to `OWNER/library` as the secret `DEPS_TOKEN`.
+2. Merge OWNER/library#41 with a merge commit. Do not squash: step 3 pins its commit `241be99`.
+3. Merge OWNER/app#123 (this pull request). It stays a draft until step 2 is merged. The agent marks it ready.
+4. Owner, on the own machine, in `OWNER/library` on `master`:
    `git pull`, `make check-tag TAG=v1.1.0`, `git tag v1.1.0`, `git push origin v1.1.0`.
-5. Merge the pull request that moves the pin of `ernaehrung` in `rbe/finanzdesk` from `241be99` to `#v1.1.0` and closes the history file. The agent opens it after step 4.
+5. Merge the pull request that moves the pin of `library` in `OWNER/app` from `241be99` to `#v1.1.0` and closes the history file. The agent opens it after step 4.
 ```
