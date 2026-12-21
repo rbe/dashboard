@@ -11,7 +11,7 @@ The report lists skill text that states one rule twice, lets two skills do one a
 
 <inputs>
 - The scope is each `SKILL.md` and each file under `references/` of the installed skills, and `CLAUDE.md` with the `rules.md` file that it imports.
-- In this collection the installed skills are the folders `skills/r-*/`. In a project they are the folders `.claude/skills/*/`, with each project skill such as `orgme-plan`.
+- In this collection the installed skills are the folders `skills/r-*/`. In a project they are the folders `.claude/skills/*/`, with each project skill such as `<project>-plan`.
 - Scripts, templates, and makefiles of a skill are out of scope. Read them only as evidence for a contradiction.
 </inputs>
 

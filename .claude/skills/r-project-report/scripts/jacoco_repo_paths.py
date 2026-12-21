@@ -2,7 +2,7 @@
 """Rewrite a JaCoCo XML report so that diff-cover finds the sources of every module.
 
 JaCoCo names a source file by package and file name, for example
-org/odisee/document/OfficeDocument.java. diff-cover joins the source root
+org/example/document/OfficeDocument.java. diff-cover joins the source root
 src/main/java with that name, which fits one module with one source tree. A
 build with several modules or Groovy trees needs more. The script finds each source file in
 the repository and gives its package a name that starts with ../../../ and the

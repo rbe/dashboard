@@ -21,4 +21,4 @@ If a review misses a step of a skill, check that the step is numbered and stands
 
 ## Test names stand once
 
-The map names the tests of each id. The two reviews give only the number of tests of an ADR or a roadmap row, such as `Proved by: 12 tests.` The reason is that the reviews repeated every test name, and the emailtodisk report had 384,506 tokens.
+The map names the tests of each id. The two reviews give only the number of tests of an ADR or a roadmap row, such as `Proved by: 12 tests.` The reason is that the reviews repeated every test name, and the report of one project had 384,506 tokens.
