@@ -8,9 +8,6 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-[*.py]
-indent_size = 4
-
 [{Makefile,Makefile.*,*.mk}]
 indent_style = unset
 indent_size = unset
@@ -19,7 +16,7 @@ indent_size = unset
 indent_style = unset
 indent_size = unset
 
-# gofmt owns the layout of a Go file.
-[{*.go,go.mod,go.sum}]
+# A formatter owns the layout of a Go, Java, or Python file.
+[{*.go,go.mod,go.sum,*.java,*.py}]
 indent_style = unset
 indent_size = unset
