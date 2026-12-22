@@ -64,10 +64,19 @@ SETUP_CMD = set -eu; \
 	$(NODE) sh -c 'npm audit --audit-level=high || echo "npm audit reported advisories; continuing"'; \
 	tar -cf build/deps/node_modules.tar node_modules; \
 	printf '\# setup\n\nNode %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md
-# build runs image-ci of container.mk: it builds the image, runs SMOKE_CMD,
-# and saves the image tar.
+# build writes the built page and the server files to build/dist. Then it runs
+# image-ci of container.mk, which builds the image from build/dist, runs
+# SMOKE_CMD, and saves the image tar.
 BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
+	$(NODE) npm run build; \
+	rm -rf build/dist; \
+	mkdir -p build/dist/server/bin build/dist/shared; \
+	cp -R dist build/dist/dist; \
+	cp server/bin/dashboard.mjs build/dist/server/bin/; \
+	cp server/cli.mjs server/server.mjs server/dashboard-api.mjs server/subsystem.mjs server/tls-cert.mjs build/dist/server/; \
+	cp shared/openapi.json shared/validate.mjs build/dist/shared/; \
+	cp package.json build/dist/; \
 	$(THIS_MAKE) --no-print-directory image-ci
 TEST_CMD = set -eu; \
 	$(NODE_DEPS); \
@@ -93,6 +102,16 @@ SDLC_JOBS ?= setup build test docs publish-container
 
 # The image targets come from container.mk. The smoke check reads the
 # API for the needle and the page for the React root.
+# The Containerfile copies build/dist, so the image build needs no secret.
+# publish-container builds the image again from the same build/dist.
+CONTAINERFILE = build/image-context/Containerfile
+IMAGE_CONTEXT = build/image-context
+IMAGE_PREPARE = test -f build/dist/dist/index.html || { printf '%s\n' "image: build/dist is missing. Run make build first." >&2; exit 1; }; \
+	rm -rf build/image-context; \
+	mkdir -p build/image-context; \
+	cp Containerfile build/image-context/; \
+	cp -R build/dist build/image-context/dist
+PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
 IMAGE_BUILD_ARGS = --build-arg NODE_VERSION=$(NODE_VERSION) --label org.opencontainers.image.title="$(NAME)"
 SMOKE_PATH = $(API_PATH)
 # run and stop come from container.mk. The board file stays on the host.

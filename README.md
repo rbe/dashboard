@@ -12,7 +12,7 @@ The running app is the container image. The app pipeline does not publish a GitH
 podman pull ghcr.io/rbe/dashboard:latest
 ```
 
-The published image is a manifest list for `linux/amd64` and `linux/arm64`. `make run` builds it locally and listens on https://127.0.0.1:8445. The certificate is self-signed. The first launch writes it to `data/tls/cert.pem`, and the browser asks before trusting it.
+The published image is a manifest list for `linux/amd64` and `linux/arm64`. `make build` builds it locally. `make run` then listens on https://127.0.0.1:8445. The certificate is self-signed. The first launch writes it to `data/tls/cert.pem`, and the browser asks before trusting it.
 
 ### npm
 
@@ -58,13 +58,14 @@ GitHub Packages needs this in the consuming project's `.npmrc`:
 
 ## Podman
 
-Podman and make are enough to build and run the app. Node.js and TypeScript are not required on the host; the image installs them and compiles the UI.
+Podman and make are enough to build and run the app. Node.js and TypeScript are not required on the host. `make build` compiles the UI in the Node image and writes `build/dist`. The `Containerfile` only copies `build/dist`.
 
 ```sh
+make build
 make run
 ```
 
-Open https://127.0.0.1:8445. `make run` builds the image, starts the container in the background, and `make stop` stops and removes it. The board file is `data/dashboard.md` in this directory, mounted into the container, and the self-signed certificate is written to `data/tls/` there. `make run HOST_PORT=9000` listens on that port.
+Open https://127.0.0.1:8445. `make run` builds the image from `build/dist`, starts the container in the background, and `make stop` stops and removes it. The board file is `data/dashboard.md` in this directory, mounted into the container, and the self-signed certificate is written to `data/tls/` there. `make run HOST_PORT=9000` listens on that port.
 
 `make help` lists every target. A description that starts with "Match CI" is a job the GitHub workflow runs, so a laptop and CI share one command. Podman is the only container engine. `make ci` runs `setup`, `build`, `editorconfig`, `format`, `lint`, `test`, `integration`, `coverage`, `docs`, and `report` on a laptop. It does not publish.
 
@@ -86,7 +87,7 @@ flowchart LR
   publishContainer --> report
 ```
 
-A line is that job's `needs` entry. `build`, `test`, and `docs` each wait for `setup`, then run together. `docs` needs only `setup`. It renders `docs/` to HTML beside `build` and `test`, on every push, and that HTML stays out of the image. `publish-container` waits for `build` and `test`. It pushes the image `build` saved. `report` is last. It waits for `publish-container` and the jobs before it, then collects make output, script output, test results, coverage, and publish results into one artifact. It still runs when `publish-container` is skipped or fails.
+A line is that job's `needs` entry. `build`, `test`, and `docs` each wait for `setup`, then run together. `docs` needs only `setup`. It renders `docs/` to HTML beside `build` and `test`, on every push, and that HTML stays out of the image. `publish-container` waits for `build` and `test`. It builds the image for both platforms from the `build/dist` of `build`, and pushes it. `report` is last. It waits for `publish-container` and the jobs before it, then collects make output, script output, test results, coverage, and publish results into one artifact. It still runs when `publish-container` is skipped or fails.
 
 A push to `master` runs `setup`, then `build`, `test`, and `docs` together, then `report`. It runs `publish-container` between them only when the repository variable `AUTO_PUBLISH` is `true`. Any other branch skips `publish-container`. `report` still runs. A tag push does not start the app workflow. Delivery of the app is the container image. The app pipeline does not publish a GitHub release. A tag `client-vX.Y.Z` is the client workflow, not this one. On the default branch, `publish-container` pushes `ghcr.io/rbe/dashboard:<version>-<run>` and `ghcr.io/rbe/dashboard:latest`. A manual publish from any other ref tags the version only and does not move `latest`, and cleanup deletes nothing. `<version>` is the nearest v* tag on the commit with the leading `v` removed, and `<run>` is the GitHub run number. It does not push `edge`, a bare version, or `sha-<commit>`. If no `vMAJOR.MINOR.PATCH` tag describes the commit, the publish fails and does not invent a version. After a default-branch push succeeds, `cleanup-container-versions` keeps the current published version and exactly one former, the next-lower run number on that line. It leaves a version that still has `latest` or any tag other than `MAJOR.MINOR.PATCH-<run>`. A missing GHCR package is an empty list. `latest` is a tag on the newest default-branch version, not another package version. A skipped or failed publish deletes nothing. **Run workflow** starts the one selected job on the chosen branch, and that manual publish may push. Choosing `publish-container` also runs `setup`, `build`, and `test`. On the default branch that run publishes the version and `latest`. On any other ref it publishes the version only. Choosing `report` runs `setup`, `build`, `test`, and `docs`, and does not publish. `report` then writes the artifact.
 
