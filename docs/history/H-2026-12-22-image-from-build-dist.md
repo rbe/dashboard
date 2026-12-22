@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-22-image-from-build-dist
 title: The image holds the tested build output
-status: started
+status: closed
 adrs: []
 skills: [r-develop, r-review, r-node, r-record]
 roadmap: []
@@ -24,4 +24,4 @@ proposals: []
 
 ## Release
 
-Not invoked yet.
+The merge of the branch `claude/project-thread-4ocdh8` into `master` ships this slice.
