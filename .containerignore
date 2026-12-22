@@ -1,3 +1,4 @@
+# make builds the image from build/image-context (Makefile, IMAGE_PREPARE).
 .git
 .github
 .claude

@@ -20,3 +20,5 @@ The app pipeline does not publish a GitHub release. `.github/workflows/publish-c
 
 Each entry names the shared rule, what differs, and why.
 
+None.
+
