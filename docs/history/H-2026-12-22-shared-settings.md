@@ -1,7 +1,7 @@
 ---
 id: H-2026-12-22-shared-settings
 title: The Makefile uses the settings of RalfSkills v0.44.0
-status: open
+status: closed
 adrs: []
 skills: [r-develop, r-github-pipeline, r-review, r-record]
 roadmap: []
