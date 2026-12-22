@@ -45,7 +45,8 @@ The include is `.claude/skills/r-project-setup/project.mk`. A repository that in
 | `setup` runs `make doctor` first and installs no tool on the host | | |
 | `doctor`, `skills-install`, and `skills-update` exist | | |
 | `check-docs` exists and `test` runs it | | |
-| No recipe calls a host tool other than `git` and `podman` | | |
+| No recipe calls a host tool other than `git` and `podman`, except the targets of `HOST_TARGETS` | | |
+| Each `Host: ` target is in `HOST_TARGETS`, and no CI job runs one | | |
 
 ## Filled in
 

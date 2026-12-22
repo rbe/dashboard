@@ -12,4 +12,4 @@
 - The target writes no file. Two branches that each take an id therefore change no common line, and Git merges them without a conflict.
 - The target never prints an id that a document under `docs/` already has. A deleted id can come again only by chance: 1 in 29791 for one kind on one day.
 - An id of the old form, as `R-83`, `W-5`, `ADR-0004`, or `D-24`, stays valid and keeps its text. `make id` gives no new id of that form.
-- `make ids` fails on the same live id twice and on a list item that is not an id. It does not read `docs/ids.yaml`. `make board-migrate` deletes that file.
+- `make ids` fails on the same live id twice and on a list item that is not an id.

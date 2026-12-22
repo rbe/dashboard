@@ -53,11 +53,13 @@ TOOL_IMAGE_TAR ?=
 TOOL_IMAGE_CONTEXT ?= $(dir $(TOOL_CONTAINERFILE))
 TOOL_IMAGE_INPUTS ?=
 TOOL_IMAGE_SUM_IGNORE ?= ^version *=
-# Recursive, so a build argument that a later include sets counts. printf
+# Computed at the first use and then kept, so a build argument that a
+# later include sets counts, and a second use starts no process. printf
 # adds the build arguments to the checksum. CI names its cache with this
 # checksum (make tool-image-sum). An empty TOOL_IMAGE_SUM_IGNORE leaves out
 # no line, because grep -Ev '' would leave out every line.
-TOOL_IMAGE_SUM = $(shell { cat "$(TOOL_CONTAINERFILE)"; $(if $(strip $(TOOL_IMAGE_INPUTS)),cat $(TOOL_IMAGE_INPUTS)$(if $(TOOL_IMAGE_SUM_IGNORE), | grep -Ev '$(TOOL_IMAGE_SUM_IGNORE)');) printf '%s' '$(TOOL_IMAGE_BUILD_ARGS)'; } | cksum | cut -d' ' -f1)
+TOOL_IMAGE_SUM_NOW = $(shell { cat "$(TOOL_CONTAINERFILE)"; $(if $(strip $(TOOL_IMAGE_INPUTS)),cat $(TOOL_IMAGE_INPUTS)$(if $(TOOL_IMAGE_SUM_IGNORE), | grep -Ev '$(TOOL_IMAGE_SUM_IGNORE)');) printf '%s' '$(TOOL_IMAGE_BUILD_ARGS)'; } | cksum | cut -d' ' -f1)
+TOOL_IMAGE_SUM = $(eval TOOL_IMAGE_SUM := $$(TOOL_IMAGE_SUM_NOW))$(TOOL_IMAGE_SUM)
 TOOL_IMAGE_REPO ?= localhost/$(IMAGE_NAME)-tools
 # TOOL_IMAGE_PRUNE removes each tag of TOOL_IMAGE_REPO other than
 # $(TOOL_IMAGE). An image that a container still uses stays, and the step

@@ -32,7 +32,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 
 <rules>
 - Do the id check in this skill. Do not delegate it, and do not accept an id that the caller invented in prose.
-- A new id comes from `make id KIND=<kind>`, never from a count by hand. No file holds a counter, so two branches that each take an id do not conflict. If `docs/ids.yaml` or a table in `docs/ROADMAP.md` exists, run `make board-migrate` once.
+- A new id comes from `make id KIND=<kind>`, never from a count by hand. No file holds a counter, so two branches that each take an id do not conflict.
 - Write an id as plain text. After a document under `docs/` changes, run `make links`. It makes each id a link.
 - A frontmatter list of ids follows `references/documents.md`: ids only, written as `[a, b]`.
 - A history file follows `references/history.md`: it holds facts only. Open work is a roadmap row, or a planned row of `docs/requirements/`.

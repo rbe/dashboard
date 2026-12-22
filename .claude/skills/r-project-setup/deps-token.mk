@@ -20,7 +20,8 @@
 # and starts its shell command with $(DEPS_GIT_AUTH). git then reads
 # every github.com address, ssh or https, over HTTPS with the token. The
 # token stays in variables of that shell and in no file. The image needs
-# git and ca-certificates.
+# git and ca-certificates. NODE_INSTALL of node.mk in r-node does this
+# for npm ci.
 #
 # container.mk passes DEPS_TOKEN to podman build as the build secret
 # deps_token, which is in no layer of the image. references/makefile.md

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Make every document id in running text a link.
 
-An id is defined by a table row in a file of docs/requirements/,
-in docs/ROADMAP.md, or by `id:` in the
-frontmatter of a Markdown file. A table row gets an anchor. Every other
+An id is defined by a table row in a file of docs/requirements/, or by
+`id:` in the frontmatter of a Markdown file. A table row gets an anchor. Every other
 mention of the id in running text links to the definition.
 """
 
@@ -12,13 +11,14 @@ import re
 import sys
 from pathlib import Path
 
-ID = r"(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|ADR-\d{4}|[A-Z]-\d+)"
+from ids import ID_LINE, ID_PATTERN, repo_root
+
+ID = rf"(?:{ID_PATTERN})"
 TOKEN = re.compile(rf"(?<![A-Za-z0-9-]){ID}(?![A-Za-z0-9-])")
 WHOLE = re.compile(ID)
 LINKED_ID = re.compile(rf"\[({ID})\]\([^)\s]*\)")
 ANCHOR = re.compile(r'^<a id="[^"]*"></a>')
 ROW = re.compile(rf'^(\s*\|)\s*(?:<a id="[^"]*"></a>)?\s*({ID})\s*\|')
-ID_LINE = re.compile(r"^id:\s*[\"']?([^\"'#\s]+)")
 SPANS = re.compile(
     r"(`+)(?:.+?)(?<!`)\1(?!`)"
     r"|!?\[[^\]]*\]\([^)]*\)"
@@ -28,18 +28,8 @@ SPANS = re.compile(
 
 
 def table_paths(root: Path) -> list[Path]:
-    """The files whose table rows define an id: the roadmap and each requirement file."""
-    docs = root / "docs"
-    listed = sorted((docs / "requirements").glob("*.md"))
-    return [*listed, docs / "ROADMAP.md"]
-
-
-def repo_root(start: Path) -> Path:
-    current = Path(start).resolve()
-    for candidate in [current, *current.parents]:
-        if (candidate / "docs").is_dir():
-            return candidate
-    return current
+    """The files whose table rows define an id: each requirement file."""
+    return sorted((root / "docs" / "requirements").glob("*.md"))
 
 
 def strip_anchor(cell: str) -> str:
@@ -215,8 +205,6 @@ def targets(root: Path) -> dict[str, tuple[str, str]]:
     if not docs.is_dir():
         return found
     for path in table_paths(root):
-        if not path.is_file():
-            continue
         relative = path.relative_to(root).as_posix()
         for line in path.read_text(encoding="utf-8").splitlines():
             match = ROW.match(line)

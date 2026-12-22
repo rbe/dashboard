@@ -5,8 +5,8 @@
 the branch adds or changes. close does the steps of close mode that need
 no judgement, as references/close.md says: it sets the status `closed`,
 writes the Release section when it is still `Not invoked yet.`, deletes the
-roadmap files of `roadmap:` in docs/roadmap/ (and their rows in an
-old docs/ROADMAP.md), and deletes the proposal files of `proposals:`.
+roadmap files of `roadmap:` in docs/roadmap/, and deletes the proposal
+files of `proposals:`.
 It stops and writes nothing when a section is not written, when a row of
 `adrs:` is still planned, or when the file is longer than the word limit.
 It writes the paths it changed to build/history-closed.txt, one on each
@@ -20,13 +20,11 @@ import re
 import sys
 from pathlib import Path
 
+import requirements_index
+
 SECTIONS = ("Plan", "Develop", "Review", "Release")
 NOT_INVOKED = "Not invoked yet."
 WORD_LIMIT = 150
-ROW_ID = re.compile(
-    r'^\|\s*(?:<a id="[^"]*"></a>)?\s*'
-    r"((?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]+-\d+)\s*\|"
-)
 STATUS_LINE = re.compile(r"^status:.*$", re.MULTILINE)
 LIST_ITEM = re.compile(r"[A-Za-z0-9-]+")
 CLOSED_LIST = Path("build") / "history-closed.txt"
@@ -85,35 +83,6 @@ def write_release(body, branch, default_branch):
     )
 
 
-def requirement_status(root):
-    """The status of each row of docs/requirements/, by id."""
-    found = {}
-    for path in sorted((root / "docs" / "requirements").glob("*.md")):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            match = ROW_ID.match(line.strip())
-            if match:
-                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-                if len(cells) > 2:
-                    found[match.group(1)] = cells[2]
-    return found
-
-
-def roadmap_without(root, ids):
-    """The roadmap text without the rows of ids, or None when nothing changes."""
-    path = root / "docs" / "ROADMAP.md"
-    if not ids or not path.is_file():
-        return None
-    text = path.read_text(encoding="utf-8")
-    kept = []
-    for line in text.split("\n"):
-        match = ROW_ID.match(line.strip())
-        if match and match.group(1) in ids:
-            continue
-        kept.append(line)
-    new = "\n".join(kept)
-    return None if new == text else new
-
-
 def plan_close(root, path, branch, default_branch, statuses):
     """The new text of one history file, or None when it is closed already."""
     text = path.read_text(encoding="utf-8")
@@ -140,7 +109,7 @@ def plan_close(root, path, branch, default_branch, statuses):
 
 
 def close(root, files, branch, default_branch):
-    statuses = requirement_status(root)
+    statuses = {row["id"]: row["status"] for row in requirements_index.rows(root)}
     plans, roadmap_ids, proposal_ids, errors = {}, set(), set(), []
     for name in files:
         path = root / name
@@ -165,13 +134,6 @@ def close(root, files, branch, default_branch):
         (root / name).write_text(new, encoding="utf-8")
         changed.append(name)
         print(f"history-close: closed {name}.")
-    roadmap = roadmap_without(root, roadmap_ids)
-    if roadmap is not None:
-        (root / "docs" / "ROADMAP.md").write_text(roadmap, encoding="utf-8")
-        changed.append("docs/ROADMAP.md")
-        print(
-            f"history-close: deleted the roadmap rows {', '.join(sorted(roadmap_ids))}."
-        )
     for folder, ident in [
         *(("roadmap", item) for item in sorted(roadmap_ids)),
         *(("proposals", item) for item in sorted(proposal_ids)),

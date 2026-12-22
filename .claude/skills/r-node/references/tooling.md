@@ -6,13 +6,30 @@
 - A project that needs more than the default sets a hook variable and keeps `$(NODE)`. It does not copy the `podman run` line, because a copy leaves host mode and `$(PODMAN_NET_ARGS)` behind.
   - `NODE_RUN_ARGS` adds `podman run` arguments before the image, such as `-e GITHUB_TOKEN` or `-e GITHUB_RUN_NUMBER`.
   - `NODE_WORKDIR` is `/work` by default. A project whose `package.json` is in `ui/` sets `NODE_WORKDIR = /work/ui`. With `TOOLS=host`, `$(NODE)` then changes into `ui/` of the project root.
-  - `NODE_USER` is `--user <uid>:<gid>` of the host user by default. A project whose `npm install` runs `apt-get` sets `NODE_USER =` to run the image default, root. Rootless Podman maps root to the host user, and `node.mk` then leaves out `--userns=keep-id`.
+  - `NODE_USER` is `--user <uid>:<gid>` of the host user by default. A project whose command runs `apt-get` sets `NODE_USER =` to run the image default, root. Rootless Podman maps root to the host user, and `node.mk` then leaves out `--userns=keep-id`.
   - `$(NODE)` carries `$(PODMAN_NET_ARGS)`, so npm reaches the network behind a proxy.
   - Host mode ignores `NODE_RUN_ARGS` and `NODE_USER`.
 - `node.mk` has the targets `npm` and `node-tooling`. The Makefile includes it with `include .claude/skills/r-node/node.mk` after `project.mk` or `sdlc.mk`. To change a variable of `node.mk`, set it before that include.
 - `templates/Makefile.node` fills in each command variable for `node --test`, Prettier, and ESLint.
 - `make lint` also runs `tsc --noEmit` for each tsconfig file in `TYPECHECK_PROJECTS`. The default is `tsconfig.json` when it exists. A project with more tsconfig files, or a `tsconfig.json` that only extends another file, sets the list, for example `TYPECHECK_PROJECTS = tsconfig.client.json tsconfig.server.json`. `make test` runs no typecheck. `typescript` must be a dev dependency.
 - `templates/prettierignore` and `templates/eslint.config.mjs` are the files that Prettier and ESLint need.
+
+## The dependencies
+
+`node.mk` has three shell commands. A recipe or a command variable uses them. A project that sets one of them, before or after the include, keeps its own.
+
+| Variable | What it does |
+| --- | --- |
+| `NODE_INSTALL` | It runs `npm ci` through `$(NODE)`. |
+| `NODE_DEPS` | If the folder has a `package-lock.json` and no `node_modules`, it unpacks `build/deps/node_modules.tar`. If that file is missing, it runs `NODE_INSTALL`. Without `package-lock.json` it does nothing. |
+| `NODE_SETUP` | The command for `SETUP_CMD`. It runs `NODE_INSTALL` and then `npm audit --audit-level=high`, which only warns. If `CI` is set, it packs `node_modules` into `build/deps/node_modules.tar` and writes `build/summaries/setup.md`. |
+
+- The folder is the one of `NODE_WORKDIR`. With `NODE_WORKDIR = /work/ui`, `node_modules` is `ui/node_modules`, and the archive stays in `build/deps/`.
+- The CI jobs after `setup` run on other machines. `ci.yml` hands `build/deps/` to them as the artifact `deps`.
+- A public dependency such as `github:OWNER/REPO#TAG` needs no token and no git, because npm downloads the tarball of the commit in the lock file.
+- A private dependency needs `DEPS_REPOS` and `DEPS_TOKEN`. Then `NODE_INSTALL` runs in `NODE_DEPS_IMAGE`, the full Node image, which has git. It passes `DEPS_TOKEN` and runs `DEPS_GIT_AUTH`. A project with its own `NODE` keeps its image and its arguments.
+- A git dependency with a `build`, `install`, or `prepare` script makes npm run `npm install` in that dependency. git is needed only if that script runs git, or if a nested git dependency has no tarball.
+- A command that adds a git dependency by a tag or a branch, such as `make npm ARGS='install github:OWNER/REPO#TAG'`, needs git. For that run, set `NODE_IMAGE` to the full image.
 
 ## `make node-tooling`
 

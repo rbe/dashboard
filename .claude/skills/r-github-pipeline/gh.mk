@@ -49,6 +49,10 @@ if [ "$$branch" = HEAD ] || [ "$$branch" = "$(DEFAULT_BRANCH)" ]; then \
 fi
 endef
 
+# $(call SDLC_OPEN_PULL,base) lists the open pull request from $branch to
+# the branch base. The caller adds --jq. Needs repo and branch.
+SDLC_OPEN_PULL = $(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(1)&state=open"
+
 # Runs history-close of r-record. Commits each path of
 # build/history-closed.txt by name, and pushes the branch when origin
 # exists. Needs branch. Does nothing when r-record is not installed.
@@ -99,7 +103,7 @@ pull-request: ## Close the task of the branch, then open a pull request from it 
 	$(SDLC_CLOSE_HISTORY); \
 	$(SDLC_PUSH_BRANCH); \
 	$(THIS_MAKE) --no-print-directory gh-image; \
-	open=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(DEFAULT_BRANCH)&state=open" --jq '.[0].html_url // empty'); \
+	open=$$($(call SDLC_OPEN_PULL,$(DEFAULT_BRANCH)) --jq '.[0].html_url // empty'); \
 	if [ -n "$$open" ]; then echo "$$open"; exit 0; fi; \
 	title="$${TITLE:-}"; \
 	if [ -z "$$title" ]; then title=$$(git log -1 --format=%s); fi; \

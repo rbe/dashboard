@@ -27,14 +27,9 @@
 
 # ---- Part 1: above the include ----
 
-IMAGE ?= ghcr.io/$(OWNER)/$(NAME)
-PACKAGE ?= $(OWNER)/$(NAME)
 # OWNER = <github owner>
 # NAME = <image name>
-KEEP_VERSIONS ?= 2
 PUBLISH_IMAGE = 1
-SDLC_JOBS = setup build test publish-container
-SDLC_CI = setup build editorconfig format lint test integration coverage report
 
 # language: the build argument the Containerfile reads. The Go and Gradle
 # Containerfiles need none for a compiler, because they compile nothing.
@@ -50,19 +45,14 @@ BUILD_CMD += && $(MAKE) --no-print-directory image-ci
 
 # Image from the tested build output: keep for every language. The
 # Containerfile compiles nothing. make build writes the tested output to
-# build/dist. IMAGE_PREPARE copies build/dist into build/image-context
-# as dist/, together with the Containerfile. make image and
-# publish-container build the image from that context. The image holds
-# the output that the tests ran against, never a second compile of the
-# source. The cp line copies the root Containerfile. A project that keeps
-# its Containerfile in another folder copies that file.
-CONTAINERFILE = build/image-context/Containerfile
-IMAGE_CONTEXT = build/image-context
-IMAGE_PREPARE = rm -rf build/image-context; \
-	mkdir -p build/image-context; \
-	cp Containerfile build/image-context/; \
-	cp -R build/dist build/image-context/dist
-PUBLISH_PREPARE = $(THIS_MAKE) --no-print-directory image
+# build/dist. IMAGE_FROM_DIST = 1 makes container.mk copy build/dist into
+# build/image-context as dist/, together with the Containerfile.
+# make image and publish-container build the image from
+# that context. The image holds the output that the tests ran against,
+# never a second compile of the source. A project that keeps its
+# Containerfile in another folder sets IMAGE_CONTAINERFILE to it, and
+# IMAGE_PREPARE_EXTRA adds more files to the context.
+IMAGE_FROM_DIST = 1
 # language: the BUILD_CMD that writes build/dist. Keep the example of
 # the language, put it in place of the BUILD_CMD += line above, and end
 # it with the line that calls image-ci.
@@ -113,19 +103,13 @@ RUN_IMAGE = 1
 RUN_PREPARE = mkdir -p "$(DATA_DIR)"
 RUN_ARGS = -e $(DATA_ENV)=/app/data -v "$(CURDIR)/$(DATA_DIR):/app/data:Z"
 IMAGE_BUILD_ARGS = --build-arg NODE_VERSION=$(NODE_VERSION)
-# The jobs after setup unpack the dependencies that setup packed. The CI
-# workflow keeps its Deps blocks for this. A # inside a command is
-# written \#.
-NODE_DEPS = if [ ! -d node_modules ]; then tar -xf build/deps/node_modules.tar; fi
-SETUP_CMD += && mkdir -p build/deps build/summaries \
-	&& tar -cf build/deps/node_modules.tar node_modules \
-	&& printf '\# setup\n\nNode %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md
+# NODE_SETUP of node.mk packs the dependencies in CI, and NODE_DEPS
+# unpacks them in the later jobs, which get build/deps from the setup job.
 # The Containerfile of the web app copies dist/, package.json, and
 # package-lock.json, and compiles nothing. make build copies the output
 # of npm run build to build/dist. IMAGE_PREPARE copies it into the
 # context as dist/, and adds the two package files.
-IMAGE_PREPARE += ; \
-	cp package.json package-lock.json build/image-context/
+IMAGE_PREPARE_EXTRA = cp package.json package-lock.json build/image-context/
 BUILD_CMD = set -eu; \
 	$(NODE_DEPS); \
 	$(NODE) npm run build; \
@@ -137,24 +121,19 @@ BUILD_CMD = set -eu; \
 
 # Gradle JAR: keep for a project on r-jvm. It follows the rule of the
 # block "Image from the tested build output": make build writes the
-# tested JAR to build/dist, and IMAGE_PREPARE copies it to app.jar in
-# build/image-context. No Gradle runs in the image. Delete the
-# BUILD_CMD += line above.
+# tested JAR to build/dist, and the Containerfile copies it from dist/.
+# No Gradle runs in the image. Delete the BUILD_CMD += line above.
 JRE_IMAGE ?= docker.io/library/eclipse-temurin:25-jre
 JAR_GLOB ?= build/libs/$(NAME)-*.jar
 BUILD_CMD = set -eu; \
 	$(GRADLE) assemble; \
 	jars=$$(ls $(JAR_GLOB) 2>/dev/null | grep -v -- '-original.jar$$' || true); \
 	test "$$(printf '%s\n' "$$jars" | grep -c .)" -eq 1; \
-	mkdir -p build/dist build/summaries; \
+	rm -rf build/dist; \
+	mkdir -p build/dist; \
 	cp "$$jars" build/dist/$(NAME).jar; \
-	printf '\# build\n\nJAR build/dist/%s.jar\n' "$(NAME)" > build/summaries/build.md
+	$(THIS_MAKE) --no-print-directory image-ci
 IMAGE_BUILD_ARGS = --build-arg JRE_IMAGE=$(JRE_IMAGE)
-IMAGE_PREPARE = test -f build/dist/$(NAME).jar; \
-	rm -rf build/image-context; \
-	mkdir -p build/image-context; \
-	cp build/dist/$(NAME).jar build/image-context/app.jar; \
-	cp Containerfile build/image-context/Containerfile
 # End of Gradle JAR.
 
 # ---- Part 2: after the includes of sdlc.mk and the language file ----

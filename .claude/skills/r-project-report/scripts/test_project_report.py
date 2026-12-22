@@ -38,6 +38,11 @@ pytest_cover = load("pytest_cover", HERE / "pytest_cover.py")
 jacoco_repo_paths = load("jacoco_repo_paths", HERE / "jacoco_repo_paths.py")
 jacoco_summary = load("jacoco_summary", HERE / "jacoco_summary.py")
 skill_index = load("skill_index", ROOT / "skills/r-record/scripts/skill_index.py")
+ids = load("ids", ROOT / "skills/r-record/scripts/ids.py")
+report_links = load("report_links", HERE / "report_links.py")
+board_numbers = load(
+    "board_numbers", ROOT / "skills/r-board-merge-report/scripts/board_numbers.py"
+)
 
 
 def write(root, relative, text):
@@ -66,6 +71,22 @@ class RequirementIdTest(unittest.TestCase):
                 requirements.collect(root), requirements.proofs(root)
             )
             self.assertTrue(any("has no id" in error for error in errors))
+
+    def test_each_skill_accepts_the_same_ids(self):
+        """id: R-13"""
+        forms = {
+            "ids": ids.ID_FORM.fullmatch,
+            "requirements": requirements.ID_CELL.match,
+            "report_links": re.compile(report_links.ID).fullmatch,
+            "board_numbers": board_numbers.WHOLE.fullmatch,
+        }
+        good = ("R-83", "ADR-0004", "W-2026-12-13-k7f", "H-2026-12-13-a-slug")
+        bad = ("AB-3", "ADR-12", "r-83", "R-", "W-2026-12-13")
+        for name, accepts in forms.items():
+            for ident in good:
+                self.assertTrue(accepts(ident), (name, ident))
+            for ident in bad:
+                self.assertFalse(accepts(ident), (name, ident))
 
     def test_a_path_does_not_name_the_requirement(self):
         """id: R-1"""
@@ -1635,15 +1656,11 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertNotIn("Run `apm update`", readme)
         self.assertNotIn("run `apm install`", readme)
 
-    def test_the_readme_states_three_facts_for_the_migration_of_a_project(self):
+    def test_the_readme_states_how_to_replace_unmanaged_skill_files(self):
         """id: R-72"""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("APM calls them unmanaged", readme)
         self.assertIn("`make apm ARGS='install --force'`", readme)
-        self.assertIn("`make ids` fails", readme)
-        self.assertIn("`make board-migrate`", readme)
-        index = (ROOT / "skills" / "r-record" / "index.mk").read_text(encoding="utf-8")
-        self.assertIn("board-migrate:", index)
         skills = (self.SETUP / "skills.mk").read_text(encoding="utf-8")
         self.assertIn("apm: ##", skills)
 
@@ -1913,7 +1930,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertTrue(gh.endswith("$(GH_IMAGE)"))
         self.assertIn("\ngh-image: ## ", gh_mk)
         self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
-        self.assertEqual(sdlc.count("$(GH) api"), 17)
+        self.assertEqual(sdlc.count("$(GH) api"), 15)
         self.assertEqual(gh_mk.count("$(GH) api"), 2)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
@@ -2001,25 +2018,19 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
                 found.append(str(path))
         self.assertEqual(found, [])
 
-    def test_the_summary_of_a_pipeline_command_writes_a_hash_as_backslash_hash(self):
+    def test_the_summary_of_a_command_variable_writes_a_hash_as_backslash_hash(self):
         """id: R-71"""
-        text = (self.PIPELINE / "templates" / "Makefile.image").read_text(
-            encoding="utf-8"
-        )
-        lines = [
-            line
-            for line in text.splitlines()
-            if re.search(r"> build/summaries/(setup|build|test|docs)\.md", line)
-        ]
-        self.assertGreaterEqual(len(lines), 2)
-        for line in lines:
-            self.assertIn("printf '\\# ", line, line)
+        contract = (self.SETUP / "contract.mk").read_text(encoding="utf-8")
+        lines = [x for x in contract.splitlines() if "> build/summaries/docs.md" in x]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("printf '\\# ", lines[0])
 
     def test_the_empty_command_check_of_the_contract_is_made_by_make(self):
         """id: R-71"""
         contract = (self.SETUP / "contract.mk").read_text(encoding="utf-8")
+        self.assertIn("ifeq ($(strip $(value DOCS_CMD)),)", contract)
+        self.assertIn("\nCONTRACT_CMD = $(if $(strip $(value $(2))),$($(2)),", contract)
         for variable in ("SETUP_CMD", "BUILD_CMD", "DOCS_CMD"):
-            self.assertIn(f"ifeq ($(strip $(value {variable})),)", contract)
             self.assertNotIn(f'-z "$({variable})"', contract)
 
     def test_publish_container_pushes_one_manifest_for_two_platforms(self):
@@ -2027,10 +2038,9 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
         self.assertIn("\nPLATFORMS ?= linux/amd64,linux/arm64\n", container)
         publish = container.split("\n_publish-container:")[1]
-        self.assertIn('--platform "$$platforms" --manifest', publish)
+        self.assertIn('--platform "$$platforms") --manifest', publish)
         self.assertIn("podman manifest push --all", publish)
         self.assertIn("multiarch-host", publish)
-        self.assertIn('podman push "$(IMAGE):$$tag"', publish)
         image = container.split("\nimage: ## ")[1].split("\nimage-ci:")[0]
         self.assertNotIn("--platform", image)
 
@@ -2039,7 +2049,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
     ):
         """id: R-71"""
         container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
-        for variable in ("IMAGE_CONTEXT", "IMAGE_PREPARE", "PUBLISH_PREPARE"):
+        for variable in ("IMAGE_CONTEXT", "IMAGE_PREPARE"):
             self.assertRegex(container, rf"(?m)^{variable} \?= ")
         sdlc = (self.PIPELINE / "sdlc.mk").read_text(encoding="utf-8")
         self.assertIn("\ninclude $(SDLC_MK_DIR)container.mk\n", sdlc)
@@ -2047,8 +2057,9 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         gradle = (self.PIPELINE / "templates" / "Makefile.image").read_text(
             encoding="utf-8"
         )
-        for variable in ("IMAGE_CONTEXT", "IMAGE_PREPARE", "PUBLISH_PREPARE"):
-            self.assertRegex(gradle, rf"(?m)^{variable} = ")
+        self.assertRegex(gradle, r"(?m)^IMAGE_FROM_DIST = 1$")
+        # The template keeps the IMAGE_PREPARE of IMAGE_FROM_DIST.
+        self.assertNotRegex(gradle, r"(?m)^IMAGE_PREPARE\b")
         node = (self.PIPELINE / "templates" / "Makefile.image").read_text(
             encoding="utf-8"
         )
@@ -2398,9 +2409,12 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertRegex(node, r"(?m)^SMOKE_NEEDLE \?= ok$")
         container = (self.PIPELINE / "container.mk").read_text(encoding="utf-8")
         smoke = container.split("\ndefine SMOKE_HTTP_CMD\n")[1].split("\nendef")[0]
-        self.assertIn('"https://127.0.0.1:$(PORT)$(SMOKE_PATH)"', smoke)
-        self.assertIn("grep -qF '$(SMOKE_NEEDLE)'", smoke)
-        self.assertIn('"https://127.0.0.1:$(PORT)/"', smoke)
+        wait = container.split("\ndefine HTTP_WAIT\n")[1].split("\nendef")[0]
+        self.assertIn('"https://127.0.0.1:$(PORT)$(2)"', container)
+        self.assertIn("$(call HTTP_GET,$(1),$(SMOKE_PATH))", wait)
+        self.assertIn("grep -qF '$(SMOKE_NEEDLE)'", wait)
+        self.assertIn('$(call HTTP_WAIT,--network "container:$$name")', smoke)
+        self.assertIn('$(call HTTP_GET,--network "container:$$name",/)', smoke)
         self.assertIn("grep -qF '$(SMOKE_PAGE_NEEDLE)'", smoke)
         self.assertIn("[ -n '$(SMOKE_PAGE_NEEDLE)' ]", smoke)
         self.assertLess(
@@ -2532,7 +2546,9 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         contract = (ROOT / "skills/r-project-setup/contract.mk").read_text(
             encoding="utf-8"
         )
-        self.assertIn("\t$(CHANGE_DIFF)\n\t$(COVERAGE_CMD)\n", contract)
+        self.assertIn(
+            "\t$(CHANGE_DIFF)\n\t$(call CONTRACT_CMD,coverage,COVERAGE_CMD,", contract
+        )
         paths = list(ROOT.glob("skills/*/templates/Makefile.*"))
         paths.append(ROOT / "Makefile")
         for path in paths:
@@ -2585,9 +2601,9 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertTrue(status.endswith(" >&2; exit 1; fi"))
         opened = gh_mk.split("\npull-request: ## ")[1].split("\n\n")[0]
         self.assertIn("$(SDLC_BRANCH)", opened)
-        self.assertIn('$(GH) api "repos/$$repo/pulls?head=', opened)
+        self.assertIn("$(call SDLC_OPEN_PULL,$(DEFAULT_BRANCH))", opened)
         self.assertIn('$(GH) api -X POST "repos/$$repo/pulls"', opened)
-        self.assertLess(opened.index("pulls?head="), opened.index("-X POST"))
+        self.assertLess(opened.index("SDLC_OPEN_PULL"), opened.index("-X POST"))
         self.assertLess(opened.index("exit 0"), opened.index("-X POST"))
         merge = sdlc.split("\npull-request-merge: ## ")[1].split("\n\n")[0]
         counts = sdlc.split("define SDLC_CHECK_COUNTS\n")[1].split("\nendef")[0]
@@ -2841,6 +2857,7 @@ class CiScopeRecipeTest(unittest.TestCase):
                 {
                     "DEFAULT_BRANCH": "main",
                     "CI_BOARD_FILES": self.BOARD,
+                    "RENDER_DOCS": "1",
                     "THIS_MAKE": str(root / "bin" / "status"),
                 },
             )
@@ -2873,7 +2890,7 @@ class CiScopeRecipeTest(unittest.TestCase):
             ["docs/history/H-1.md", "docs/ROADMAP.md", "docs/proposals/P-1.md"]
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(written, "board-only=true\n")
+        self.assertEqual(written, "board-only=true\ndocs=true\n")
         self.assertEqual(calls, "--no-print-directory ci-status SHA=a1\n")
         self.assertIn("setup, build, and test skip", summary)
 
@@ -2883,7 +2900,7 @@ class CiScopeRecipeTest(unittest.TestCase):
             ["docs/history/H-1.md"], before="0" * 40, base="m1"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(written, "board-only=true\n")
+        self.assertEqual(written, "board-only=true\ndocs=true\n")
         self.assertEqual(calls, "--no-print-directory ci-status SHA=m1\n")
 
     def test_every_other_push_runs_the_jobs_and_names_the_reason(self):
@@ -2901,7 +2918,7 @@ class CiScopeRecipeTest(unittest.TestCase):
         for kwargs, reason in cases:
             result, written, _calls, summary = self.scope(**kwargs)
             self.assertEqual(result.returncode, 0, f"{kwargs} {result.stderr}")
-            self.assertEqual(written, "board-only=false\n", str(kwargs))
+            self.assertEqual(written, "board-only=false\ndocs=true\n", str(kwargs))
             self.assertIn("setup, build, and test run", summary, str(kwargs))
             self.assertIn(reason, summary, str(kwargs))
 
@@ -3218,7 +3235,6 @@ HELP_GROUP_OF = {
     "ids": "Board",
     "id": "Board",
     "roadmap": "Board",
-    "board-migrate": "Board",
     "req": "Board",
     "links": "Board",
     "links-check": "Board",
@@ -3642,7 +3658,7 @@ class LanguageIncludeFileTest(unittest.TestCase):
             ("FORMAT_CMD", "$(SHFMT) -d"),
             ("FORMAT_FIX_CMD", "$(SHFMT) -w"),
             ("LINT_CMD", "$(SHELLCHECK)"),
-            ("COVERAGE_CMD", "$(KCOV)"),
+            ("COVERAGE_CMD", "$(SHELL_COVERAGE)"),
             ("TEST_CHANGED_RUNNER", "$(BATS)"),
         ):
             match = re.search(rf"(?ms)^{variable} = (.*?)(?=^\S)", text)
@@ -3650,7 +3666,23 @@ class LanguageIncludeFileTest(unittest.TestCase):
             self.assertLess(match.start(), include, variable)
             self.assertIn(tool, match.group(1), variable)
         self.assertRegex(text, r"(?m)^INTEGRATION_CMD = true$")
-        self.assertIn("scripts/shell_cover_map.py", text)
+        shell = self.read("r-shell/shell.mk")
+        self.assertIn("scripts/shell_cover_map.py", shell)
+
+    def test_the_template_of_a_language_takes_the_coverage_recipe_of_its_makefile(self):
+        """id: R-155"""
+        for template, makefile, recipe in (
+            ("r-go/templates/Makefile.golang", "r-go/go.mk", "GO"),
+            ("r-jvm/templates/Makefile.gradle", "r-jvm/jvm.mk", "GRADLE"),
+            ("r-node/templates/Makefile.node", "r-node/node.mk", "NODE"),
+            ("r-python/templates/Makefile.python", "r-python/python.mk", "PYTHON"),
+            ("r-shell/templates/Makefile.shell", "r-shell/shell.mk", "SHELL"),
+        ):
+            line = f"\nCOVERAGE_CMD = $({recipe}_COVERAGE)\n"
+            self.assertIn(line, self.read(template))
+            self.assertRegex(
+                self.read(makefile), rf"(?m)^{recipe}_COVERAGE \?= set -eu"
+            )
 
     def test_the_shell_tools_are_pinned_and_kcov_runs_the_bats_of_the_bats_image(
         self,
@@ -3673,10 +3705,10 @@ class LanguageIncludeFileTest(unittest.TestCase):
         self.assertIn("destination=$(BATS_MOUNT)", kcov)
         self.assertIn("$(KCOV_IMAGE) kcov", kcov)
 
-    def test_the_shell_template_writes_the_kcov_output_to_a_log(self):
+    def test_the_shell_coverage_writes_the_kcov_output_to_a_log(self):
         """id: R-211"""
-        text = self.read("r-shell/templates/Makefile.shell")
-        coverage = re.search(r"(?ms)^COVERAGE_CMD = (.*?)(?=^\S)", text).group(1)
+        text = self.read("r-shell/shell.mk")
+        coverage = re.search(r"(?ms)^SHELL_COVERAGE \?= (.*?)(?=^\S)", text).group(1)
         self.assertIn('> "build/logs/kcov-$$name.log" 2>&1', coverage)
         self.assertIn('cat "build/logs/kcov-$$name.log" >&2', coverage)
         self.assertIn("exit 1", coverage)

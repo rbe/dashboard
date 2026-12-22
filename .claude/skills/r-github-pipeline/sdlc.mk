@@ -47,7 +47,6 @@
 #                    OWNER/NAME from the remote origin.
 #   KEEP_VERSIONS    versions to keep, counting the one just published.
 #                    Default 2 (published + one former).
-#   SDLC_JOBS        report rows, in pipeline order
 #   SDLC_CI          targets `ci` runs. Default includes editorconfig,
 #                    format, lint, test, integration, and coverage, and
 #                    docs when RENDER_DOCS is 1.
@@ -72,8 +71,6 @@
 #   CI_BEFORE        ci-scope compares HEAD with this commit. The workflow
 #                    sets it to github.event.before. Empty or all zeros:
 #                    the merge base with origin/DEFAULT_BRANCH.
-#   WORKFLOW_BASE    workflow-sync reads the old template at this commit.
-#                    Default: HEAD.
 #   CI_BOARD_FILES   the board files that ci-scope counts. A path that
 #                    ends in / is a directory. The default is the files
 #                    that the close of a task changes: BOARD_FILES of tools.mk.
@@ -95,24 +92,9 @@ export MAKE
 
 KEEP_VERSIONS ?= 2
 PACKAGE ?= $(or $(GITHUB_REPOSITORY),$(if $(OWNER),$(OWNER)/$(NAME)))
-SDLC_JOBS ?= setup build test docs publish-container
-# docs is a default target only when the project renders docs. The ?= value
-# is expanded when it is read, after the project set RENDER_DOCS.
+# docs is a default target only when the project renders docs. The
+# ?= value is expanded when it is read, after the project set RENDER_DOCS.
 SDLC_CI ?= setup build editorconfig format lint test integration coverage $(if $(filter 1,$(RENDER_DOCS)),docs )report
-
-# workflow-sync reads the old template at this commit. skills-update-ci
-# leaves it at HEAD, which still holds the templates of the old pin.
-WORKFLOW_BASE ?= HEAD
-
-# A project deletes the optional blocks of the template that it does not
-# need, such as the Gradle blocks of a Node project. A template change inside
-# such a block would conflict in the merge. workflow-sync therefore removes
-# from the old and the new template each block kind that the project file
-# does not hold. $$drop is the list of those kinds, each between spaces.
-WORKFLOW_DROP_BLOCKS = awk -v drop="$$drop" ' \
-	skip == "" && /^ *\# [A-Za-z]+: keep/ { k = $$0; sub(/^ *\# /, "", k); sub(/:.*/, "", k); if (index(drop, " " k " ")) { skip = k; next } } \
-	skip != "" { if ($$0 ~ ("^ *\# End of " skip "[.]")) skip = ""; next } \
-	{ print }'
 
 # gh.mk holds GH, the GitHub CLI in Podman, the targets gh-image and
 # pull-request, GH_REPO, SDLC_GH_REPO, and SDLC_BRANCH.
@@ -130,6 +112,11 @@ CI_BOARD_FILES ?= $(BOARD_FILES)
 # -e GH_TOKEN by name: the value is in no file, no volume, and no argument.
 # podman inspect shows it while the container runs.
 GH_KEYRING_SERVICE ?= gh:github.com
+# Sets raw to the token of the keyring, or to an empty text. gh saves a
+# token as go-keyring-base64:<base64> or as plain text. The launcher holds
+# this text too, so it is valid in bash 3.2 in POSIX mode.
+GH_KEYRING_READ = raw=$$(security find-generic-password -s '$(GH_KEYRING_SERVICE)' -w 2>/dev/null || secret-tool lookup service '$(GH_KEYRING_SERVICE)' 2>/dev/null || true); \
+	case "$$raw" in go-keyring-base64:*) raw=$$(printf '%s' "$${raw\#go-keyring-base64:}" | base64 -d) ;; esac
 GH_TOKEN_FROM_KEYRING = if [ -z "$${GH_TOKEN:-}" ]; then \
 	GH_TOKEN=$$($(THIS_MAKE) -s --no-print-directory gh-token) || exit 1; fi; \
 	export GH_TOKEN
@@ -141,9 +128,7 @@ GH_TOKEN_FROM_KEYRING = if [ -z "$${GH_TOKEN:-}" ]; then \
 #   LAUNCH_ARGS = -e GH_TOKEN
 # When the keyring has no token, GH_TOKEN stays empty.
 GH_TOKEN_LAUNCH = if [ -z "$${GH_TOKEN:-}" ]; then \
-	raw=$$(security find-generic-password -s '$(GH_KEYRING_SERVICE)' -w 2>/dev/null || secret-tool lookup service '$(GH_KEYRING_SERVICE)' 2>/dev/null || true); \
-	case "$$raw" in go-keyring-base64:*) raw=$$(printf '%s' "$${raw\#go-keyring-base64:}" | base64 -d) ;; esac; \
-	GH_TOKEN=$$raw; fi; export GH_TOKEN
+	$(GH_KEYRING_READ); GH_TOKEN=$$raw; fi; export GH_TOKEN
 
 # Nearest ancestor tag whose name starts with v and a digit. Empty when
 # none exists. version rejects anything that is not vMAJOR.MINOR.PATCH.
@@ -159,19 +144,9 @@ GIT_TAG = $(shell $(GIT_DESCRIBE) 2>/dev/null)
 	ci-status ci-log ci-scope pull-request-merge skills-update-ci skills-merge-ci workflow-sync \
 	cleanup-container-versions cleanup-actions-artifacts
 
-# $(call SDLC_LOG,job,goal)
-# goal is an internal target with no comma. The line that calls this must
-# pass the goal as $(call SDLC_LOG,setup,_setup). LOG_RUN_STATUS of
-# contract.mk runs it and writes build/logs/job.log, quiet outside CI.
-# A failed goal also gets a failed summary for the report job.
-define SDLC_LOG
-mkdir -p build/summaries; \
-$(call LOG_RUN_STATUS,$(1),$(2)); \
-if [ "$$st" -ne 0 ] && ! grep -q 'Status: failed' build/summaries/$(1).md 2>/dev/null; then \
-  printf '# %s\n\nStatus: failed\n\nExit %s. See build/logs/%s.log.\n' '$(1)' "$$st" '$(1)' > build/summaries/$(1).md; \
-fi; \
-exit $$st
-endef
+# $(call SDLC_LOG,job,goal) is the old name of LOG_RUN of contract.mk. A
+# project Makefile may still use it.
+SDLC_LOG = $(call LOG_RUN,$(1),$(2))
 
 # Expanded inside a cleanup recipe. Reads PUBLISHED_TAG, then
 # build/publish-version.txt, else the tag is empty. It never calls
@@ -207,13 +182,10 @@ endef
 # $sha in $repo, those not completed, and those completed with a result
 # other than success, skipped, or neutral. Only the newest run of each
 # check name counts, so a new run replaces a failed run of the same job.
-# CHECKS_TOKEN, when set, reads the check runs in place of GH_TOKEN: a
-# fine-grained token has no Checks permission, so the workflow passes its
-# own token with checks: read. CHECK_SKIP names one check that does not
-# count: the job that runs the count itself. Needs $repo, $sha, and tab.
+# Needs $repo, $sha, and tab.
 define SDLC_CHECK_COUNTS
-raw=$$(GH_TOKEN="$${CHECKS_TOKEN:-$${GH_TOKEN:-}}" $(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, (.started_at // ""), .status, (.conclusion // "")] | @tsv'); \
-counts=$$(printf '%s\n' "$$raw" | sort -t "$$tab" -k1,1 -k2,2r | awk -F "$$tab" -v skip="$${CHECK_SKIP:-}" 'NF && $$1 != skip && !seen[$$1]++ { t++; if ($$3 != "completed") p++; else if ($$4 != "success" && $$4 != "skipped" && $$4 != "neutral") f++ } END { print t + 0, p + 0, f + 0 }'); \
+raw=$$($(GH) api --paginate "repos/$$repo/commits/$$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name, (.started_at // ""), .status, (.conclusion // "")] | @tsv'); \
+counts=$$(printf '%s\n' "$$raw" | sort -t "$$tab" -k1,1 -k2,2r | awk -F "$$tab" 'NF && !seen[$$1]++ { t++; if ($$3 != "completed") p++; else if ($$4 != "success" && $$4 != "skipped" && $$4 != "neutral") f++ } END { print t + 0, p + 0, f + 0 }'); \
 set -- $$counts; total=$$1; pending=$$2; failed=$$3
 endef
 
@@ -226,22 +198,14 @@ publish-tags: ## Print tags to push. latest only on the default branch
 	if [ "$$on_default" -eq 1 ]; then printf '%s\n' latest; fi
 
 # help-group: Tools
-# gh saves a token as go-keyring-base64:<base64> or as plain text.
 gh-token: ## Print the GitHub token of the host keyring (GH_KEYRING_SERVICE). The host needs no gh
 	@set -eu; \
-	if command -v security >/dev/null 2>&1; then \
-	  raw=$$(security find-generic-password -s '$(GH_KEYRING_SERVICE)' -w 2>/dev/null) || raw=; \
-	elif command -v secret-tool >/dev/null 2>&1; then \
-	  raw=$$(secret-tool lookup service '$(GH_KEYRING_SERVICE)' 2>/dev/null) || raw=; \
-	else \
+	if ! command -v security >/dev/null 2>&1 && ! command -v secret-tool >/dev/null 2>&1; then \
 	  echo "gh-token: no keyring tool. macOS has security, Linux needs secret-tool." >&2; exit 1; \
 	fi; \
+	$(GH_KEYRING_READ); \
 	if [ -z "$$raw" ]; then echo "gh-token: no token under $(GH_KEYRING_SERVICE). Run: make gh-login" >&2; exit 1; fi; \
-	case "$$raw" in \
-	  go-keyring-base64:*) printf '%s' "$${raw#go-keyring-base64:}" | base64 -d ;; \
-	  *) printf '%s' "$$raw" ;; \
-	esac; \
-	echo
+	printf '%s\n' "$$raw"
 
 # security reads the token at its own prompt, and secret-tool reads it from
 # stdin, so the token is never an argument of a command.
@@ -314,7 +278,7 @@ ci-log: ## Write the log of each failed job of the CI run of HEAD (SHA=<sha> or 
 	  tail -n 40 "$$file"; \
 	done < build/logs/ci-jobs.txt
 
-ci-scope: ## Match CI: print board-only=true when the push changes only board files and the CI run of its base passed
+ci-scope: ## Match CI: print board-only=true when the push changes only board files and the CI run of its base passed, and docs=true when the project renders docs
 	@set -eu; \
 	mkdir -p build/logs build/summaries; \
 	scope=false; base="$${CI_BEFORE:-}"; \
@@ -345,7 +309,8 @@ ci-scope: ## Match CI: print board-only=true when the push changes only board fi
 	echo "$$line" | tee build/logs/ci-scope.log; \
 	printf '# ci-scope\n\n%s\n' "$$line" > build/summaries/ci-scope.md; \
 	echo "board-only=$$scope"; \
-	if [ -n "$${GITHUB_OUTPUT:-}" ]; then echo "board-only=$$scope" >> "$$GITHUB_OUTPUT"; fi
+	docs=false; if [ "$(RENDER_DOCS)" = 1 ]; then docs=true; fi; echo "docs=$$docs"; \
+	if [ -n "$${GITHUB_OUTPUT:-}" ]; then printf 'board-only=%s\ndocs=%s\n' "$$scope" "$$docs" >> "$$GITHUB_OUTPUT"; fi
 
 pull-request-merge: ## Merge the pull request of this branch when its checks passed. WAIT=1 waits for the checks
 	@set -eu; \
@@ -353,7 +318,7 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 	$(SDLC_BRANCH); \
 	$(THIS_MAKE) --no-print-directory gh-image; \
 	tab=$$(printf '\t'); tries=0; \
-	row=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$(DEFAULT_BRANCH)&state=open" --jq '.[0] | select(. != null) | [(.number | tostring), .head.sha] | @tsv'); \
+	row=$$($(call SDLC_OPEN_PULL,$(DEFAULT_BRANCH)) --jq '.[0] | select(. != null) | [(.number | tostring), .head.sha] | @tsv'); \
 	$(SDLC_SPLIT_ROW); number=$${1:-}; sha=$${2:-}; \
 	if [ -z "$$number" ]; then echo "pull-request-merge: no open pull request from $$branch. Run make pull-request first." >&2; exit 1; fi; \
 	while :; do \
@@ -367,39 +332,48 @@ pull-request-merge: ## Merge the pull request of this branch when its checks pas
 	if [ "$$failed" -gt 0 ] || [ "$$pending" -gt 0 ]; then echo "pull-request-merge: the checks of pull request $$number did not pass. Nothing merged." >&2; exit 1; fi; \
 	$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message
 
-# skills-update-ci is the nightly update of the skills (R-175, R-183).
-# If an update pull request is open, SKILLS_UPDATE_MERGE merges it when
-# its checks passed. Else SKILLS_UPDATE_OPEN opens one for a new tag.
-# references/makefile.md of this skill states the rules in full.
+# skills-update-ci is the nightly update of the skills (R-175, R-183). It
+# opens a pull request for a new tag. It merges nothing: skills-merge-ci
+# does that. references/makefile.md of this skill states the rules in full.
 # help-group: Delivery
-skills-update-ci: ## Match CI: merge the open RalfSkills update pull request when its checks passed, else open one for a new tag
+skills-update-ci: ## Match CI: open a RalfSkills update pull request for a new tag, unless one is open
 	@set -eu; \
 	def="$${SDLC_DEFAULT_BRANCH:-$(DEFAULT_BRANCH)}"; \
 	current=$$(git rev-parse --abbrev-ref HEAD); \
 	if [ "$$current" != "$$def" ]; then echo "skills-update-ci: the branch is '$$current'. The target runs on the default branch $$def only. Nothing changed."; exit 0; fi; \
 	$(SDLC_GH_REPO); \
 	$(THIS_MAKE) --no-print-directory gh-image; \
-	tab=$$(printf '\t'); \
-	row=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref, ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
-	if [ -n "$$row" ]; then $(SKILLS_UPDATE_MERGE); else $(SKILLS_UPDATE_OPEN); fi
+	open=$$($(GH) api "repos/$$repo/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("ralfskills-v"))] | .[0].html_url // empty'); \
+	if [ -n "$$open" ]; then echo "skills-update-ci: $$open is open. It merges at the end of its own CI run, or it waits for a human. Nothing changed."; exit 0; fi; \
+	$(SKILLS_UPDATE_OPEN)
 
-# skills-merge-ci runs in the job skills-merge, at the end of the CI run
-# of a branch ralfskills-vX.Y.Z (R-2026-12-14-2n9). It merges the update
-# pull request of that branch with SKILLS_UPDATE_MERGE as soon as its own
-# CI passed, so the merge does not wait for the next scheduled run.
-# CHECK_SKIP=skills-merge keeps the running job out of the count.
+# skills-merge-ci is the only merge of an update pull request. It runs in
+# the job skills-merge, at the end of the CI run of a branch
+# ralfskills-vX.Y.Z (R-2026-12-14-2n9). JOB_RESULTS holds the results of
+# the jobs before it, separated by spaces, so the target asks GitHub for no
+# check runs. It merges only the commit that this run tested (GITHUB_SHA).
 # help-group: Delivery
-skills-merge-ci: ## Match CI: merge the RalfSkills update pull request of this branch when its checks passed
+skills-merge-ci: ## Match CI: merge the RalfSkills update pull request of this branch when the jobs of its run passed
 	@set -eu; \
+	stay() { echo "skills-merge-ci: $$1 Nothing merged."; exit 0; }; \
 	def="$${SDLC_DEFAULT_BRANCH:-$(DEFAULT_BRANCH)}"; \
 	branch="$${GITHUB_REF_NAME:-$$(git rev-parse --abbrev-ref HEAD)}"; \
-	case "$$branch" in ralfskills-v*) ;; *) echo "skills-merge-ci: the branch '$$branch' is no RalfSkills update branch. Nothing merged."; exit 0 ;; esac; \
+	sha="$${GITHUB_SHA:-$$(git rev-parse HEAD)}"; \
+	case "$$branch" in ralfskills-v*) ;; *) stay "the branch '$$branch' is no RalfSkills update branch." ;; esac; \
+	if [ "$${SKILLS_AUTO_MERGE:-}" = false ]; then stay "$$branch waits for a human, because SKILLS_AUTO_MERGE is false."; fi; \
+	if [ -z "$${JOB_RESULTS:-}" ]; then stay "JOB_RESULTS is empty, so the workflow is older than the skills. Run make workflow-sync."; fi; \
+	for result in $$JOB_RESULTS; do \
+	  case "$$result" in success|skipped) ;; *) stay "a job of this run ended with $$result, so $$branch waits for a human." ;; esac; \
+	done; \
 	$(SDLC_GH_REPO); \
 	$(THIS_MAKE) --no-print-directory gh-image; \
 	tab=$$(printf '\t'); \
-	row=$$($(GH) api "repos/$$repo/pulls?head=$${repo%%/*}:$$branch&base=$$def&state=open" --jq '.[0] | select(. != null) | [(.number | tostring), .head.sha, .head.ref, ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
-	if [ -z "$$row" ]; then echo "skills-merge-ci: no open pull request from $$branch. Nothing merged."; exit 0; fi; \
-	$(SKILLS_UPDATE_MERGE)
+	row=$$($(call SDLC_OPEN_PULL,$$def) --jq '.[0] | select(. != null) | [(.number | tostring), ((.body // "") | contains("workflow-sync: pending") | tostring)] | @tsv'); \
+	if [ -z "$$row" ]; then stay "no open pull request from $$branch."; fi; \
+	$(SDLC_SPLIT_ROW); number=$$1; \
+	if [ "$$2" = true ]; then stay "pull request $$number waits for a human, because its workflow files need make workflow-sync."; fi; \
+	$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message; \
+	$(call SKILLS_UPDATE_START_CI,$$def,merged pull request $$number ($$branch))
 
 # $(call SKILLS_UPDATE_START_CI,ref,what). A push or a merge made with
 # SKILLS_TOKEN starts a normal CI run. One made with the token of the
@@ -407,34 +381,18 @@ skills-merge-ci: ## Match CI: merge the RalfSkills update pull request of this b
 # the job report. Needs $repo.
 define SKILLS_UPDATE_START_CI
 if [ "$${SKILLS_TOKEN_SET:-}" = true ]; then \
-  echo "skills-update-ci: $(2). The push or merge with SKILLS_TOKEN starts CI on $(1)."; \
+  echo "$@: $(2). The push or merge with SKILLS_TOKEN starts CI on $(1)."; \
 else \
   $(GH) api -X POST "repos/$$repo/actions/workflows/ci.yml/dispatches" -f ref="$(1)" -f 'inputs[job]=report'; \
-  echo "skills-update-ci: $(2) and started CI on $(1)."; \
+  echo "$@: $(2) and started CI on $(1)."; \
 fi
-endef
-
-# Merges the open update pull request of $row when every check passed,
-# SKILLS_AUTO_MERGE is not false, and the body has no `workflow-sync:
-# pending`. Else it says why the pull request waits.
-define SKILLS_UPDATE_MERGE
-$(SDLC_SPLIT_ROW); number=$${1:-}; sha=$${2:-}; head=$${3:-}; pending_workflow=$${4:-}; \
-if [ "$${SKILLS_AUTO_MERGE:-}" = false ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because SKILLS_AUTO_MERGE is false. Nothing merged."; exit 0; fi; \
-if [ "$$pending_workflow" = true ]; then echo "skills-update-ci: pull request $$number ($$head) waits for a human, because its workflow files need make workflow-sync. Nothing merged."; exit 0; fi; \
-$(SDLC_CHECK_COUNTS); \
-if [ "$$total" -eq 0 ]; then echo "skills-update-ci: pull request $$number ($$head) has no checks yet. Nothing merged."; exit 0; fi; \
-if [ "$$failed" -gt 0 ]; then echo "skills-update-ci: $$failed check(s) of pull request $$number ($$head) failed. It waits for a human. Nothing merged."; exit 0; fi; \
-if [ "$$pending" -gt 0 ]; then echo "skills-update-ci: $$pending check(s) of pull request $$number ($$head) still run. Nothing merged."; exit 0; fi; \
-$(GH) api -X PUT "repos/$$repo/pulls/$$number/merge" -f merge_method=merge -f sha="$$sha" --jq .message; \
-$(call SKILLS_UPDATE_START_CI,$$def,merged pull request $$number ($$head))
 endef
 
 # Runs skills-bump. A new tag gets the branch ralfskills-vX.Y.Z,
 # workflow-sync, a commit, and a pull request. The commit holds the
-# workflow files only with SKILLS_TOKEN and a clean workflow-sync, because
-# GitHub refuses a push of .github/workflows with the token of the
-# workflow. Else the target restores them, and the body says
-# `workflow-sync: pending` with the reason.
+# workflow files only with SKILLS_TOKEN, because GitHub refuses a push of
+# .github/workflows with the token of the workflow. Else the target
+# restores them, and the body says `workflow-sync: pending`.
 define SKILLS_UPDATE_OPEN
 before=$$($(SKILLS_PINNED_REF)); \
 $(THIS_MAKE) --no-print-directory skills-bump; \
@@ -442,16 +400,12 @@ after=$$($(SKILLS_PINNED_REF)); \
 if [ "$$before" = "$$after" ]; then exit 0; fi; \
 branch="ralfskills-$$after"; \
 git checkout -b "$$branch"; \
-base=$$(git rev-parse HEAD); \
-sync=0; $(THIS_MAKE) --no-print-directory workflow-sync || sync=$$?; \
-body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges when all checks pass, unless the repository variable SKILLS_AUTO_MERGE is false."; \
+$(THIS_MAKE) --no-print-directory workflow-sync; \
+body="The pin of rbe/ralfskills in apm.yml moved from $$before to $$after. make skills-update-ci opened this pull request. It merges at the end of its CI run when every job passed, unless the repository variable SKILLS_AUTO_MERGE is false."; \
 paths=""; for p in apm.yml apm.lock.yaml .claude; do if [ -e "$$p" ]; then paths="$$paths $$p"; fi; done; \
-reason=""; \
-if [ "$$sync" -ne 0 ]; then reason="The template of the workflow changed and conflicts with the workflow files of this repository. A human merges it by hand"; \
-elif [ -n "$$(git status --porcelain -- .github/workflows)" ] && [ "$${SKILLS_TOKEN_SET:-}" != true ]; then reason="The template of the workflow changed, and the repository secret SKILLS_TOKEN is not set. A human pushes the result"; fi; \
-if [ -n "$$reason" ]; then \
+if [ -n "$$(git status --porcelain -- .github/workflows)" ] && [ "$${SKILLS_TOKEN_SET:-}" != true ]; then \
   git checkout -- .github/workflows; \
-  body=$$(printf '%s\n\nworkflow-sync: pending\n\n%s: run make workflow-sync WORKFLOW_BASE=%s on this branch, resolve any conflict, and push.' "$$body" "$$reason" "$$base"); \
+  body=$$(printf '%s\n\nworkflow-sync: pending\n\nThe template of the workflow changed, and the repository secret SKILLS_TOKEN is not set. A human runs make workflow-sync on this branch and pushes.' "$$body"); \
 elif [ -d .github/workflows ]; then paths="$$paths .github/workflows"; fi; \
 git add -A -- $$paths; \
 git -c user.name='$(BOT_NAME)' -c user.email='$(BOT_EMAIL)' commit -q -m "Update RalfSkills to $$after" -m "The pin of rbe/ralfskills in apm.yml moved from $$before to $$after."; \
@@ -460,38 +414,19 @@ $(GH) api -X POST "repos/$$repo/pulls" -f title="Update RalfSkills to $$after" -
 $(call SKILLS_UPDATE_START_CI,$$branch,opened the pull request for $$after)
 endef
 
-# workflow-sync carries a change of a workflow template into the workflow
-# file of the project. A project file is the template with optional
-# blocks deleted and a few project lines, so it is merged, not copied.
-# The old template is the file at WORKFLOW_BASE. The new template is the
-# file in the work tree. git merge-file merges with the old template as the
-# common base. A conflict leaves the project file unchanged and the target
-# exits 1.
+# The workflow files of a project are copies of the templates. A project
+# file that does not exist stays absent.
 # help-group: Delivery
-workflow-sync: ## Merge a change of the workflow templates into .github/workflows. WORKFLOW_BASE=<commit> names the old templates
+workflow-sync: ## Copy the workflow templates to .github/workflows, for each file that exists there
 	@set -eu; \
-	mkdir -p build; failed=0; \
 	for name in ci.yml publish-client.yml; do \
 	  file=".github/workflows/$$name"; \
 	  tpl="$(SDLC_MK_DIR)templates/$$name"; \
 	  if [ ! -f "$$file" ]; then continue; fi; \
-	  old="build/workflow-sync-old-$$name"; \
-	  merged="build/workflow-sync-$$name"; \
-	  if ! git show "$(WORKFLOW_BASE):$$tpl" > "$$old" 2>/dev/null; then echo "workflow-sync: $$file is unchanged. The old template is not in $(WORKFLOW_BASE)."; continue; fi; \
-	  if cmp -s "$$old" "$$tpl"; then echo "workflow-sync: $$file is unchanged. The template did not change."; continue; fi; \
-	  new="build/workflow-sync-new-$$name"; \
-	  drop=$$(sed -n 's/^ *# \([A-Za-z][A-Za-z]*\): keep.*/\1/p' "$$tpl" | sort -u | while read -r kind; do \
-	    grep -q "^ *# $$kind: keep" "$$file" || printf '%s\n' "$$kind"; done); \
-	  drop=" $$(printf '%s ' $$drop)"; \
-	  $(WORKFLOW_DROP_BLOCKS) "$$old" > "$$old.kept"; mv "$$old.kept" "$$old"; \
-	  $(WORKFLOW_DROP_BLOCKS) "$$tpl" > "$$new"; \
-	  if git merge-file -p -L "$$file" -L "template at $(WORKFLOW_BASE)" -L "template" "$$file" "$$old" "$$new" > "$$merged"; then \
-	    cp "$$merged" "$$file"; echo "workflow-sync: $$file follows the template change."; \
-	  else \
-	    echo "workflow-sync: $$file conflicts with the template change. Merge it by hand." >&2; failed=1; \
-	  fi; \
-	done; \
-	exit "$$failed"
+	  if cmp -s "$$tpl" "$$file"; then echo "workflow-sync: $$file is equal to its template."; continue; fi; \
+	  cp "$$tpl" "$$file"; \
+	  echo "workflow-sync: $$file is now a copy of its template."; \
+	done
 
 version: ## Print MAJOR.MINOR.PATCH-run. PRINT=tag prints the vX.Y.Z tag
 	@set -eu; \
@@ -535,13 +470,14 @@ check-tag: ## Fail when TAG is not a new vMAJOR.MINOR.PATCH at the tip of the de
 
 # help-group: Gates
 ci: ## Run the local CI targets, in order. Does not publish
-	@set -eu; for t in $(SDLC_CI); do \
+	@set -eu; NEEDS=""; export NEEDS; for t in $(SDLC_CI); do \
 	  $(MAKE) --no-print-directory "$$t"; \
-	  key=$$(printf '%s' "$$t" | tr 'a-z-' 'A-Z_'); \
-	  eval "JOB_RESULT_$$key=success; export JOB_RESULT_$$key"; \
+	  NEEDS=$$(printf '%s\n"%s": {\n"result": "success"' "$$NEEDS" "$$t"); \
 	done
 
 # help-group: Delivery
+# NEEDS is toJSON(needs) of the workflow: one object for each job, with its
+# result on a line of its own. make ci writes the same lines.
 report: ## Match CI: write build/report/index.md from logs, summaries, and job results
 	@set -eu; \
 	mkdir -p build/logs build/summaries build/report; \
@@ -573,13 +509,8 @@ report: ## Match CI: write build/report/index.md from logs, summaries, and job r
 	  echo; \
 	  echo "| Job | Result |"; \
 	  echo "| --- | --- |"; \
-	  for job in $(SDLC_JOBS) report; do \
-	    if [ "$$job" = report ]; then continue; fi; \
-	    key=$$(printf '%s' "$$job" | tr 'a-z-' 'A-Z_'); \
-	    result=$$(awk -v k="JOB_RESULT_$$key" 'BEGIN { print ENVIRON[k] }'); \
-	    if [ -z "$$result" ]; then result="not recorded"; fi; \
-	    printf '| %s | %s |\n' "$$job" "$$result"; \
-	  done; \
+	  if [ -z "$${NEEDS:-}" ]; then echo "| all | not recorded |"; fi; \
+	  printf '%s\n' "$${NEEDS:-}" | awk -F '"' '/^ *"[a-z-]+": *[{]/ && $$2 != "outputs" { job = $$2 } /^ *"result": / { printf "| %s | %s |\n", job, $$4 }'; \
 	  echo; \
 	  find "$$out/jobs" -type f -name '*.md' | sort | while IFS= read -r f; do \
 	    sed 's/^# /## /' "$$f"; \
@@ -712,7 +643,7 @@ cleanup-actions-artifacts: ## Match CI: delete the artifacts of every finished r
 	printf '# cleanup-actions-artifacts\n\nStatus: %s\nDeleted: %s\n\n%s\n' "$$word" "$$count" "$$reason" > build/summaries/cleanup-actions-artifacts.md; \
 	echo "cleanup-actions-artifacts: $$reason"
 
-# The optional fragments (index, report, migrate, merge-report) are
+# The optional fragments (index, report, merge-report) are
 # included once, by project.mk.
 
 # After the fragments this file includes. A fragment must not replace it.

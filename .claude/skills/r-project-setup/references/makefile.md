@@ -32,7 +32,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `editorconfig` | Always | Checks the tree with editorconfig-checker |
 | `format` | Always | Checks the files with the one formatter |
 | `format-fix` | Always | Rewrites the files with that formatter |
-| `lint` | Always | Runs the one linter |
+| `lint` | Always | Checks `HOST_TARGETS` when it is set, then runs the one linter |
 | `integration` | Always | Runs the one integration entry |
 | `coverage` | Always | Writes the diff-cover report of the lines that this change touched |
 | `test-changed` | Always | Runs the tests that cover the files in the diff |
@@ -66,7 +66,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `FORMAT_FIX_CMD` | The same formatter in write mode. Empty fails `format-fix` |
 | `LINT_CMD` | The one linter. Empty fails `lint` |
 | `INTEGRATION_CMD` | The one integration entry. Empty fails `integration` |
-| `COVERAGE_CMD` | Writes `build/coverage/diff.md` and the coverage map that `test-changed` reads. Empty fails `coverage` |
+| `COVERAGE_CMD` | Writes `build/coverage/diff.md` and the coverage map that `test-changed` reads. The language makefile holds the recipe, such as `COVERAGE_CMD = $(GO_COVERAGE)`: `GO_COVERAGE`, `GRADLE_COVERAGE`, `NODE_COVERAGE` for `node --test`, `VITEST_COVERAGE`, `PYTHON_COVERAGE` for `unittest`, and `SHELL_COVERAGE`. Empty fails `coverage` |
 | `TEST_CHANGED_RUNNER`, `TEST_CHANGED_ARG` | The test command that receives the tests that `changed_tests.py` of `r-project-report` selects from the coverage map, and the argument before each test, such as `--tests` for Gradle. The selection is coverage, not a hand-kept list. If both are empty and `TEST_CHANGED_CMD` is empty, `test-changed` fails |
 | `TEST_CHANGED_CMD` | Replaces that selection with a command of its own, which reads `build/coverage/changed.txt`. When it is set, `TEST_CHANGED_RUNNER` does nothing |
 | `PROJECT_REPORT_CMD` | Writes `build/project-report.md`. `report.mk` in `r-project-report` sets it when that skill is installed and the project did not set it. Empty fails `r-project-report` |
@@ -79,6 +79,9 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `PYTHON_IMAGE` | The image of `$(PYTHON)`. Default `docker.io/library/python:3.13-slim` |
 | `APM_IMAGE` | The image that runs APM. It has git and Python. Default `docker.io/library/python:3.13` |
 | `APM_VERSION` | The APM version of `skills-install` and `skills-update`. Default `0.39.4`. Every project uses this one version, so `lockfile_version` and `apm_version` in `apm.lock.yaml` do not change between installs |
+| `HOST_TARGETS` | The targets of the project that run a tool on the host, because a container cannot reach what they need. The help text of each one starts with `Host: `, and no CI job runs one. `make lint` checks this before `LINT_CMD`. It fails when a name has no target or no such help text, when a target with that help text is not named, or when a workflow runs one. Empty, the default, it checks nothing ([R-2026-12-22-63v](../../../../apm_modules/rbe/ralfskills/docs/requirements/project-setup.md#r-2026-12-22-63v)) |
+| `DIFF_COVER_ARGS` | Extra arguments of diff-cover in `DIFF_COVER`, in Podman and in host mode, such as `--src-roots server/src/main/java` for a JaCoCo report whose sources are in a subfolder. It holds no `'`. Default empty ([R-2026-12-22-3zu](../../../../apm_modules/rbe/ralfskills/docs/requirements/project-setup.md#r-2026-12-22-3zu)) |
+| `COVERAGE_REPORTS`, `DIFF_COVER_ALL` | For more than one coverage report, `COVERAGE_CMD` ends with `$(DIFF_COVER_ALL)`. `COVERAGE_REPORTS` lists the reports, each as `FILE` or `FILE@DIR`, where `DIR` is the folder that the paths of an lcov file are relative to, such as `ui/coverage/lcov.info@ui`. `DIFF_COVER_ALL` runs diff-cover for each entry, all in one container, and joins the results in `build/coverage/diff.md` with one heading for each report |
 | `DIFF_COVER_IMAGE` | The image that runs diff-cover. It has git and Python. Default `docker.io/library/python:3.13` |
 | `PODMAN_NET_ARGS` | Extra `podman` arguments of a container that reads the network (APM, the GitHub CLI, and the `pip` runs of diff-cover and coverage), such as a CA mount behind a proxy |
 | `PYTHON_RUN_ARGS` | Extra `podman run` arguments of `$(PYTHON)`, such as `-e` variables, another `-v`, or another `PYTHONPATH`. They come after the defaults and before the image. Host mode ignores them. A project sets this and keeps `$(PYTHON)`, and does not copy the `podman run` line |
@@ -94,7 +97,7 @@ Make reads `RENDER_DOCS` and `PUBLISH_IMAGE` while it parses `project.mk`. Set t
 | `RUFF` | Runs ruff, the formatter and linter of Python. A Python project uses it in `FORMAT_CMD` and `LINT_CMD` |
 | `COVERAGE_PYTHON` | Runs a Python script with the package coverage. A Python project uses it in `COVERAGE_CMD` |
 | `TOOL_RUN`, `TOOL_RUN_ARGS` | `$(TOOL_RUN) IMAGE COMMAND` runs the image of a tool that no language skill covers, such as PHP, with the project at `/work`. `TOOL_RUN_ARGS` adds `podman` arguments before the image, such as `--network none` or `$(PODMAN_NET_ARGS)`. A project uses it and does not copy a `podman run` line. Host mode does not change it |
-| `BOARD_FILES` | The files that the close of a task changes. The pre-push hook accepts a commit that differs from `build/gates.ok` only in these files. Default `docs/history/ docs/roadmap/ docs/ROADMAP.md docs/proposals/` |
+| `BOARD_FILES` | The files that the close of a task changes. The pre-push hook accepts a commit that differs from `build/gates.ok` only in these files. Default `docs/history/ docs/roadmap/ docs/proposals/` |
 
 The language skill names the tool of `FORMAT_CMD`, `LINT_CMD`, `COVERAGE_CMD`, and `TEST_CHANGED_RUNNER`. `r-project-report` ships the test selection, and `test-changed.mk` passes it to that runner.
 
@@ -126,6 +129,7 @@ What the project sets:
 What the project uses:
 
 - A tool container that runs git adds `$(DEPS_TOKEN_ENV)` to its `podman run` options and starts its shell command with `$(DEPS_GIT_AUTH) `. git then fetches each `github.com` address over HTTPS with the token. The image needs `git` and `ca-certificates`.
+- A Node project needs none of these lines. `NODE_INSTALL` of `node.mk` in `r-node`, which `NODE_DEPS` and `NODE_SETUP` call, uses them when `DEPS_REPOS` is set, and runs `npm ci` in `NODE_DEPS_IMAGE`. A public GitHub dependency needs no `DEPS_REPOS`.
 - `container.mk` passes `DEPS_TOKEN` to `podman build` as the build secret `deps_token`. The `Containerfile` step that fetches the dependencies reads it:
 
 ```dockerfile
