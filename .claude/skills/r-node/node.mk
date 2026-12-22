@@ -10,6 +10,12 @@
 # before the include keeps its value. A project that only adds arguments
 # sets NODE_RUN_ARGS, NODE_WORKDIR, or NODE_USER and keeps this NODE.
 #
+# The dependencies of package-lock.json come from three shell commands:
+# NODE_INSTALL runs npm ci, NODE_DEPS installs or unpacks node_modules
+# when the folder has none, and NODE_SETUP is the command for SETUP_CMD.
+# The folder is the one of NODE_WORKDIR. A project that sets one of the
+# three, before or after the include, keeps its own.
+#
 # A new project, or a project with no Prettier and no ESLint yet, runs
 #   make node-tooling
 # once. It creates package.json, adds the dev tools, writes the config
@@ -35,6 +41,10 @@ NODE_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm-slim
 # comes from tools.mk: the repository name of the remote origin, else
 # the directory name.
 NODE_DEV_TOOLS ?= prettier eslint @eslint/js globals
+# The image of npm ci for a project with private git dependencies
+# (DEPS_REPOS of deps-token.mk). The full image has git and
+# ca-certificates, so the run needs no apt-get and no root user.
+NODE_DEPS_IMAGE ?= docker.io/library/node:$(NODE_VERSION)-bookworm
 # The hooks of a project, each one set before or after the include:
 # NODE_RUN_ARGS holds extra podman run arguments, such as -e variables or
 # a CA mount. NODE_WORKDIR is the folder in the container where the
@@ -49,7 +59,7 @@ NODE_USER ?= --user $(PYTHON_UID):$(PYTHON_GID)
 NODE ?= podman run --rm --quiet $(if $(strip $(NODE_USER)),$(PYTHON_USERNS) $(NODE_USER)) -e HOME=/tmp -e CI \
 	-e NODE_V8_COVERAGE -e npm_config_cache=/tmp/npm-cache \
 	-e npm_config_update_notifier=false $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w $(NODE_WORKDIR) \
-	$(NODE_RUN_ARGS) $(NODE_IMAGE)
+	$(NODE_RUN_ARGS) $(if $(NODE_WITH_DEPS),$(DEPS_TOKEN_ENV) $(NODE_DEPS_IMAGE),$(NODE_IMAGE))
 # Host mode (TOOLS=host of podman-python.mk): node and npm run from PATH.
 # It replaces a NODE that the project set before the include. A
 # NODE_WORKDIR below /work makes the command cd into the same folder
@@ -59,15 +69,66 @@ ifeq ($(value TOOLS),host)
 NODE = $(if $(NODE_SUBDIR),sh -c 'cd "$(CURDIR)$(NODE_SUBDIR)" && exec env npm_config_update_notifier=false "$$0" "$$@"',env npm_config_update_notifier=false)
 endif
 
+# npm ci of the lock file. A public GitHub dependency needs no git and no
+# token: npm downloads its tarball. A private one makes that download fail,
+# and npm then clones the repository with git. So with DEPS_REPOS set, the
+# run uses NODE_DEPS_IMAGE, gets DEPS_TOKEN, and starts with DEPS_GIT_AUTH.
+# $(foreach) sets NODE_WITH_DEPS only while $(NODE) expands here. A project
+# with its own NODE keeps its image and arguments. Host mode runs npm ci
+# from PATH, with the git login of the host.
+NODE_PRIVATE_DEPS = $(if $(filter host,$(value TOOLS)),,$(strip $(DEPS_REPOS)))
+NODE_INSTALL ?= $(if $(NODE_PRIVATE_DEPS),$(foreach NODE_WITH_DEPS,1,$(NODE)) sh -c '$(DEPS_GIT_AUTH); npm ci',$(NODE) npm ci)
+
+# The folder of package.json on this machine, and the archive that setup of
+# CI hands to the later jobs.
+NODE_DIR = .$(NODE_SUBDIR)
+NODE_MODULES_TAR ?= build/deps/node_modules.tar
+
+# The node_modules of a job: nothing without package-lock.json or with
+# node_modules, else the archive of setup, else npm ci.
+NODE_DEPS ?= if [ -f $(NODE_DIR)/package-lock.json ] && [ ! -d $(NODE_DIR)/node_modules ]; then \
+	  if [ -f $(NODE_MODULES_TAR) ]; then tar -xf $(NODE_MODULES_TAR) -C $(NODE_DIR); \
+	  else $(NODE_INSTALL); fi; \
+	fi
+
+# The setup of a Node project: npm ci, then npm audit, which only warns. In
+# CI, where CI is set, it packs node_modules for the later jobs, which run
+# on other machines, and writes the summary. A project with no dependency
+# gets an empty node_modules, so the archive always exists.
+NODE_SETUP ?= $(NODE_INSTALL) \
+	&& { $(NODE) npm audit --audit-level=high || echo "npm audit reported advisories; continuing"; } \
+	&& if [ -n "$${CI:-}" ]; then \
+	  mkdir -p build/deps build/summaries $(NODE_DIR)/node_modules \
+	  && tar -cf $(NODE_MODULES_TAR) -C $(NODE_DIR) node_modules \
+	  && printf 'Node %s. Dependencies packed.\n' "$(NODE_VERSION)" > build/summaries/setup.md; \
+	fi
+
+# The recipe of COVERAGE_CMD for a project that runs node --test on the
+# files of UNIT_TESTS. It writes the lcov file and the coverage map.
+NODE_COVERAGE ?= set -eu; \
+	$(NODE_DEPS); \
+	NODE_V8_COVERAGE=/work/build/coverage/v8 $(NODE) node --test --experimental-test-coverage \
+	  --test-reporter=lcov --test-reporter-destination=build/coverage/lcov.info $(UNIT_TESTS); \
+	$(PYTHON) .claude/skills/r-project-report/scripts/node_cover_map.py; \
+	REPORT=build/coverage/lcov.info $(DIFF_COVER)
+
+# The same recipe for a project whose npm test runs Vitest. The Vitest
+# settings of the project write build/coverage/lcov.info. VITEST_COVERAGE_ARGS
+# adds arguments, such as --coverage.reporter=lcov. Vitest writes no
+# coverage map, because test-changed asks Vitest.
+VITEST_COVERAGE_ARGS ?=
+VITEST_COVERAGE ?= set -eu; \
+	$(NODE_DEPS); \
+	$(NODE) npm test -- --coverage $(VITEST_COVERAGE_ARGS); \
+	REPORT=build/coverage/lcov.info $(DIFF_COVER)
+
 # The default of test-changed for a project that runs Vitest: Vitest
-# selects the tests that import the changed files. NODE_DEPS is a shell
-# command that unpacks node_modules when the job has none. A project
-# that sets TEST_CHANGED_CMD, before or after this include, keeps its own.
+# selects the tests that import the changed files. A project that sets
+# TEST_CHANGED_CMD, before or after this include, keeps its own.
 # A project that sets TEST_CHANGED_RUNNER before this include, such as
 # $(NODE) node --test, gets the selection of test-changed.mk instead.
 # test-changed.mk reads the variable when the recipe runs, so this default
 # works although the project includes sdlc.mk before this file.
-NODE_DEPS ?= true
 ifeq ($(strip $(value TEST_CHANGED_CMD) $(value TEST_CHANGED_RUNNER)),)
 TEST_CHANGED_CMD = set -eu; \
 	$(NODE_DEPS); \

@@ -6,32 +6,14 @@ that owns them. The index lists the id, the title, the status, the file,
 and the owner of each row.
 """
 
-import re
 import sys
 from pathlib import Path
 
+from ids import ID_FORM, repo_root
+from links import strip_anchor
+
 COLUMNS = ("id", "title", "status", "file", "owner")
-ID_CELL = re.compile(
-    r"^(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]+-\d+)$"
-)
 IN_FORCE = "in force"
-
-
-def repo_root(start: Path) -> Path:
-    current = start.resolve()
-    for candidate in [current, *current.parents]:
-        if (candidate / "docs").is_dir():
-            return candidate
-    return current
-
-
-def strip_anchor(cell: str) -> str:
-    here = str(Path(__file__).resolve().parent)
-    if here not in sys.path:
-        sys.path.insert(0, here)
-    import links
-
-    return links.strip_anchor(cell)
 
 
 def requirement_files(root: Path) -> list[Path]:
@@ -65,7 +47,7 @@ def file_rows(path: Path) -> list[dict[str, str]]:
                 lowered.index("statement") if "statement" in lowered else None
             )
             continue
-        if len(cells) < 2 or ID_CELL.match(ident) is None:
+        if len(cells) < 2 or ID_FORM.fullmatch(ident) is None:
             continue
         status = cells[status_at] if status_at and status_at < len(cells) else ""
         statement = (

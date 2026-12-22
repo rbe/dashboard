@@ -9,7 +9,6 @@
 #   make links-check
 #   make id KIND=W
 #   make roadmap
-#   make board-migrate
 #   make req ID="R-45 R-75"
 #   make req Q=podman FULL=1
 #   make req OWNER=record STATUS=planned
@@ -27,9 +26,7 @@
 # id prints a new id of a kind (R, W, ADR, or P): the kind, the day, and a
 # random suffix, as W-2026-12-13-k7f. It writes no file, so two branches
 # that each take an id change no common line. roadmap prints the files of
-# docs/roadmap/ as one table. board-migrate moves a repository from the
-# old board: one file for each row of docs/ROADMAP.md, no docs/ids.yaml,
-# and links to the new files.
+# docs/roadmap/ as one table.
 #
 # toon writes docs/adr/index.toon and docs/skill-index.toon. Git holds
 # only the skill index, which changes only with the installed skills.
@@ -54,7 +51,7 @@ ifndef PYTHON
 include $(RECORD_DIR)../r-project-setup/podman-python.mk
 endif
 
-.PHONY: toon toon-check ids id roadmap board-migrate req links links-check board-check history-close history-check
+.PHONY: toon toon-check ids id roadmap req links links-check board-check history-close history-check
 
 # help-group: Board
 toon: ## Write the ADR or requirements index, and the skill index
@@ -63,7 +60,7 @@ toon: ## Write the ADR or requirements index, and the skill index
 toon-check: ## Fail when a committed index differs from what make toon writes
 	$(PYTHON) "$(RECORD_DIR)scripts/toon.py" check
 
-ids: ## Reject a repeated id, an id above its counter, and a list item that is no id
+ids: ## Reject a repeated id and a list item that is no id
 	$(PYTHON) "$(RECORD_DIR)scripts/ids.py"
 
 id: ## Print a new id of a kind, as W-2026-12-13-k7f. Set KIND=R, W, ADR, or P
@@ -73,15 +70,6 @@ id: ## Print a new id of a kind, as W-2026-12-13-k7f. Set KIND=R, W, ADR, or P
 
 roadmap: ## Print the roadmap: the files of docs/roadmap/ as one table
 	@$(PYTHON) "$(RECORD_DIR)scripts/roadmap.py"
-
-board-migrate: ## Move the old board: docs/ROADMAP.md to docs/roadmap/, delete docs/ids.yaml, stop tracking the document index, write the links
-	$(PYTHON) "$(RECORD_DIR)scripts/roadmap.py" migrate
-	@set -eu; \
-	for path in $(BOARD_INDEXES); do \
-	  grep -qxF "$$path" .gitignore 2>/dev/null || printf '%s\n' "$$path" >> .gitignore; \
-	  git rm -q --cached --ignore-unmatch "$$path"; \
-	done
-	$(MAKE) --no-print-directory links
 
 # req takes only a value from the command line. OWNER is also the GitHub
 # owner of an image in sdlc.mk, and a variable of the environment must not
@@ -128,9 +116,9 @@ history-check: ## Fail while a history file that the branch adds or changes is n
 	$(PYTHON) "$(RECORD_DIR)scripts/history.py" check $$files
 
 # The board checks in one target. make test runs it, so the gates and CI
-# fail on a repeated id, an id above its counter, and an id that is not a
-# link, and on an index that differs from make toon. report.mk of
-# r-project-report adds test-ids, the test-id check.
+# fail on a repeated id, on an id that is not a link, and on an index
+# that differs from make toon. report.mk of r-project-report adds
+# test-ids, the test-id check.
 # help-group: Board
 board-check: ids links-check ## Fail on a bad id, an id that is no link, an old index, or a test with no id
 

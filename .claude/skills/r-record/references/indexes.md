@@ -15,7 +15,7 @@ Git holds the skill index. It changes only when the installed skills change, so 
 - A repository that keeps `docs/requirements/` and no `docs/adr/` gets `docs/requirements-index.toon` and the skill index. `make toon` does not create `docs/adr/` there.
 - A product repository with no ADR still gets an `docs/adr/index.toon` that holds only the header.
 - If a repository has an ADR file and `docs/requirements/`, `make toon` writes the ADR index.
-- `project.mk` and `sdlc.mk` include `.claude/skills/r-record/index.mk`. A Makefile that includes one of them has the targets `toon`, `toon-check`, `ids`, `id`, `roadmap`, `board-migrate`, `req`, `links`, and `links-check`.
+- `project.mk` and `sdlc.mk` include `.claude/skills/r-record/index.mk`. A Makefile that includes one of them has the targets `toon`, `toon-check`, `ids`, `id`, `roadmap`, `req`, `links`, and `links-check`.
 - `make setup` runs `toon` first when that include is present.
 - `toon` and `ids` call `$(PYTHON)` from `r-project-setup`. `make ids` checks ids and writes no index.
 

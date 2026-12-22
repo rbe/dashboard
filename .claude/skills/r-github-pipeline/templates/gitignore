@@ -6,6 +6,8 @@ data/
 .env.*
 # APM keeps its copy of the installed packages here.
 apm_modules/
+# The folder of the IDE. The EditorConfig check skips what Git ignores.
+.idea/
 # Only the toolchain of the project, from the language skill:
 #   Node:   dist/ and node_modules/
 #   Gradle: .gradle/

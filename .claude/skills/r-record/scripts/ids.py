@@ -42,8 +42,8 @@ def repo_root(start):
 
 
 def table_paths(docs):
-    """Each file of docs/requirements/, and a roadmap table not yet moved to docs/roadmap/."""
-    return [*sorted((docs / "requirements").glob("*.md")), docs / "ROADMAP.md"]
+    """Each file of docs/requirements/, whose table rows define ids."""
+    return sorted((docs / "requirements").glob("*.md"))
 
 
 def table_ids(docs):
@@ -51,8 +51,6 @@ def table_ids(docs):
     if not docs.is_dir():
         return found
     for path in table_paths(docs):
-        if not path.is_file():
-            continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             match = ROW_ID.match(line.strip())
             if match:

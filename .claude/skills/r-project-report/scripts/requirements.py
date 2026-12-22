@@ -8,7 +8,7 @@ from pathlib import Path
 
 ID_LINE = re.compile(r"^id:\s*[\"']?([^\"'#\s]+)")
 ID_CELL = re.compile(
-    r"^(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|[A-Z]+-\d+)$"
+    r"^(?:(?:ADR|[A-Z])-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*|ADR-\d{4}|[A-Z]-\d+)$"
 )
 ANCHOR = re.compile(r'^<a id="[^"]*"></a>')
 IN_FORCE = "in force"

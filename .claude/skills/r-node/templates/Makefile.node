@@ -22,23 +22,22 @@
 UNIT_TESTS = "test/unit/*.test.js"
 INTEGRATION_TESTS = "test/integration/*.test.js"
 
-SETUP_CMD = $(NODE) npm ci
-BUILD_CMD = mkdir -p build && $(NODE) npm pack --pack-destination build
-TEST_CMD = $(NODE) node --test $(UNIT_TESTS)
-INTEGRATION_CMD = $(NODE) node --test $(INTEGRATION_TESTS)
-# A fresh checkout has no node_modules. The tools run from the locked
-# dev dependencies, so these three commands install them first.
-NODE_DEPS = if [ ! -d node_modules ] && [ -f package-lock.json ]; then $(NODE) npm ci; fi
+# NODE_SETUP of node.mk installs the locked dependencies, runs npm audit,
+# and in CI packs node_modules for the later jobs. A fresh checkout and a
+# later CI job have no node_modules, so each command that reads them starts
+# with NODE_DEPS of node.mk, which unpacks or installs them.
+# A project with private git dependencies sets DEPS_REPOS before the
+# includes (deps-token.mk of r-project-setup).
+SETUP_CMD = $(NODE_SETUP)
+BUILD_CMD = $(NODE_DEPS) && mkdir -p build && $(NODE) npm pack --pack-destination build
+TEST_CMD = $(NODE_DEPS) && $(NODE) node --test $(UNIT_TESTS)
+INTEGRATION_CMD = $(NODE_DEPS) && $(NODE) node --test $(INTEGRATION_TESTS)
 FORMAT_CMD = $(NODE_DEPS) && $(NODE) npm exec -- prettier --check .
 FORMAT_FIX_CMD = $(NODE_DEPS) && $(NODE) npm exec -- prettier --write .
 # lint also runs tsc --noEmit for each file of TYPECHECK_PROJECTS
 # (node.mk). Without TypeScript the list is empty and the check is true.
 LINT_CMD = $(NODE_DEPS) && $(NODE) npm exec -- eslint . && $(NODE_TYPECHECK)
-COVERAGE_CMD = set -eu; \
-	NODE_V8_COVERAGE=/work/build/coverage/v8 $(NODE) node --test --experimental-test-coverage \
-	  --test-reporter=lcov --test-reporter-destination=build/coverage/lcov.info $(UNIT_TESTS); \
-	$(PYTHON) .claude/skills/r-project-report/scripts/node_cover_map.py; \
-	REPORT=build/coverage/lcov.info $(DIFF_COVER)
+COVERAGE_CMD = $(NODE_COVERAGE)
 # test-changed.mk passes the tests that the coverage map selects to
 # node --test. Without this line, node.mk runs vitest related.
 TEST_CHANGED_RUNNER = $(NODE) node --test

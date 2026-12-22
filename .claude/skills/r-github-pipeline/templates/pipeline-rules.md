@@ -4,7 +4,7 @@ The rules of the pipeline stand once, in the skills `r-project-setup` (the Make 
 
 ## This repository
 
-Replace each bracket with a fact of this repository.
+Replace each bracket with a fact of this repository. A case that the "Allowed" list in `references/contract.md` of `r-github-pipeline` permits is such a fact. It stands here and needs no entry under "Divergences".
 
 | | |
 | --- | --- |

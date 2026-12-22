@@ -36,6 +36,7 @@
 #   FORMAT_CMD       the one formatter. The language skill names the tool
 #   FORMAT_FIX_CMD   the same formatter in write mode, for make format-fix
 #   LINT_CMD         the one linter. The language skill names the tool
+#   HOST_TARGETS     the targets that run a tool on the host. Default empty
 #   INTEGRATION_CMD  the one integration entry
 #   COVERAGE_CMD     writes build/coverage/diff.md and the map test-changed reads
 #   TEST_CHANGED_CMD tests that cover the diff, selected from that map

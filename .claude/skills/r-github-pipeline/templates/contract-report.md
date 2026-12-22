@@ -45,7 +45,7 @@ The include is `.claude/skills/r-github-pipeline/sdlc.mk`. A root `sdlc.mk` is o
 | The Makefile includes `.claude/skills/r-github-pipeline/sdlc.mk` before any target and leaves `project.mk` out | | |
 | Runner is `ubuntu-26.04` | | |
 | `docs/pipeline-rules.md`, the image Containerfile that `IMAGE_PREPARE` copies, `.containerignore`, `.gitignore`, and `Makefile` are present. The image excludes development files and `data/` | | |
-| Each divergence names the rule, what differs, and why. None is a match | | |
+| Each divergence names the rule, what differs, and why. None is a match. A case that the "Allowed" list permits stands under "This repository" and is no divergence | | |
 | No `.ONESHELL`, no Make 4 function, no shell-script wrapper. GNU Make 3.81 | | |
 
 ## Filled in

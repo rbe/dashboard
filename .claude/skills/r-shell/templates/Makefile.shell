@@ -39,22 +39,7 @@ INTEGRATION_CMD = true
 FORMAT_CMD = $(SHFMT) -d $(SHELL_FILES) $(SHELL_TESTS)
 FORMAT_FIX_CMD = $(SHFMT) -w $(SHELL_FILES) $(SHELL_TESTS)
 LINT_CMD = $(SHELLCHECK) -x $(SHELL_FILES)
-# kcov runs one bats file at a time, so the map knows which script each
-# file ran. kcov traces only the scripts under the project root, and not
-# the tests, the build, or the installed skills. make test already showed
-# the bats output, so each kcov run writes its output to
-# build/logs/kcov-<file>.log. The recipe prints that log only when kcov fails.
-COVERAGE_CMD = set -eu; \
-	rm -rf build/coverage/kcov; mkdir -p build/coverage/kcov build/logs; \
-	for file in $$(find $(SHELL_TESTS) -name '*.bats' | sort); do \
-	  name=$$(printf '%s' "$$file" | tr / _); \
-	  $(KCOV) --include-path=$(KCOV_ROOT) \
-	    --exclude-path=$(KCOV_ROOT)/$(SHELL_TESTS),$(KCOV_ROOT)/build,$(KCOV_ROOT)/.claude \
-	    "build/coverage/kcov/$$name" $(KCOV_BATS) "$$file" > "build/logs/kcov-$$name.log" 2>&1 \
-	    || { cat "build/logs/kcov-$$name.log" >&2; printf '%s\n' "coverage: kcov failed for $$file. Log: build/logs/kcov-$$name.log" >&2; exit 1; }; \
-	done; \
-	$(PYTHON) .claude/skills/r-project-report/scripts/shell_cover_map.py; \
-	REPORT=build/coverage/coverage.xml $(DIFF_COVER)
+COVERAGE_CMD = $(SHELL_COVERAGE)
 TEST_CHANGED_RUNNER = $(BATS)
 
 include .claude/skills/r-project-setup/project.mk

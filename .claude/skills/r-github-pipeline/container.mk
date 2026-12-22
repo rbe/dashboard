@@ -111,20 +111,31 @@
 #   IMAGE_PREPARE shell commands that run before the image build, such as
 #                 a copy of the tested artifact into the context
 #   PLATFORMS     platforms of the published image. Default
-#                 linux/amd64,linux/arm64. Empty: publish the single-arch
-#                 image of the build job, as before
-#   PUBLISH_PREPARE  shell commands that run before publish-container
-#                 pushes. Default: load the saved tar when the image is
-#                 not in the local store
+#                 linux/amd64,linux/arm64. Empty: the platform of the
+#                 machine that publishes
+#   IMAGE_FROM_DIST  1, set before the include, gives the defaults of an
+#                 image that holds the output in build/dist:
+#                 IMAGE_CONTEXT is build/image-context, CONTAINERFILE is
+#                 build/image-context/Containerfile, IMAGE_PREPARE fails
+#                 when build/dist is missing, and else fills the context
+#                 with the Containerfile and build/dist as dist/. It does
+#                 not copy .containerignore, which describes the project
+#                 root and may leave out dist. A variable that the project
+#                 sets keeps its value. A project with another
+#                 IMAGE_CONTEXT also sets CONTAINERFILE and IMAGE_PREPARE
+#   IMAGE_CONTAINERFILE  the source Containerfile of IMAGE_FROM_DIST.
+#                 Default Containerfile
+#   IMAGE_PREPARE_EXTRA  shell commands that IMAGE_PREPARE of
+#                 IMAGE_FROM_DIST runs last, such as a cp of more files
+#                 into build/image-context
 #
-# What is built where. image and image-ci build one image for the native
-# platform, run the smoke check on it, and save the tar. The build job
-# tests that image. When PLATFORMS is not empty, publish-container does
-# not push that image. It runs IMAGE_PREPARE, builds a manifest list for
-# PLATFORMS from IMAGE_CONTEXT with CONTAINERFILE and IMAGE_BUILD_ARGS,
-# and pushes it with `podman manifest push --all`, so the published image
-# is rebuilt for PLATFORMS at publish time. The version label is the
-# publish version. With more than one platform, publish-container first
+# What is built where. image-ci builds one image for the native platform
+# and runs the smoke check on it. The build job tests that image and hands
+# only build/dist to the publish job. publish-container runs IMAGE_PREPARE,
+# builds a manifest list for PLATFORMS from IMAGE_CONTEXT with CONTAINERFILE
+# and IMAGE_BUILD_ARGS, and pushes it with `podman manifest push --all`. So
+# there is one way to publish, for one platform or more. The version label
+# is the publish version. With more than one platform, publish-container first
 # runs multiarch-host. On Linux it installs MULTIARCH_PACKAGES
 # (qemu-user-binfmt, else qemu-user-static) when the
 # kernel has no binfmt entry for a foreign platform. On macOS the Podman
@@ -146,9 +157,25 @@ CONTAINER_MK := 1
 CONTAINER_MK_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 
 # NAME comes from tools.mk, which project.mk includes before this file.
-OWNER ?= $(shell git remote get-url origin 2>/dev/null | sed -n 's|.*github\.com[:/]\([^/]*\)/.*|\1|p' | tr 'A-Z' 'a-z')
+# The first use of OWNER asks Git and keeps the answer, as NAME does.
+OWNER_OF_REPOSITORY = $(shell git remote get-url origin 2>/dev/null | sed -n 's|.*github\.com[:/]\([^/]*\)/.*|\1|p' | tr 'A-Z' 'a-z')
+OWNER ?= $(eval OWNER := $$(OWNER_OF_REPOSITORY))$(OWNER)
 IMAGE ?= ghcr.io/$(call LOWER,$(OWNER))/$(IMAGE_NAME)
 LOCAL_IMAGE ?= localhost/$(IMAGE_NAME):local
+# IMAGE_FROM_DIST = 1 gives its defaults before the general ones below.
+IMAGE_FROM_DIST ?=
+ifeq ($(IMAGE_FROM_DIST),1)
+IMAGE_CONTAINERFILE ?= Containerfile
+IMAGE_PREPARE_EXTRA ?=
+IMAGE_CONTEXT ?= build/image-context
+CONTAINERFILE ?= build/image-context/Containerfile
+IMAGE_PREPARE ?= test -d build/dist || { printf '%s\n' "image: build/dist is missing. Run make build first." >&2; exit 1; }; \
+	rm -rf build/image-context; \
+	mkdir -p build/image-context; \
+	cp "$(IMAGE_CONTAINERFILE)" build/image-context/Containerfile; \
+	cp -R build/dist build/image-context/dist; \
+	$(if $(strip $(value IMAGE_PREPARE_EXTRA)),$(IMAGE_PREPARE_EXTRA),true)
+endif
 CONTAINERFILE ?= Containerfile
 IMAGE_BUILD_ARGS ?=
 SMOKE_ARGS ?=
@@ -174,18 +201,28 @@ POD_TEST_IMAGE ?= $(LOCAL_IMAGE)
 POD_TEST_ARGS ?=
 POD_TEST_POD ?= $(NAME)-test-pod
 
+# $(call HTTP_GET,network,path) reads a path of the server at PORT with
+# curl. network holds the podman arguments that reach the server.
+HTTP_GET = podman run --rm --quiet $(1) $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(2)" 2>/dev/null
+# $(call HTTP_WAIT,network) reads SMOKE_PATH until the answer holds
+# SMOKE_NEEDLE, at most 30 times. It sets ok to 1, or to 0 when no answer
+# held it.
+define HTTP_WAIT
+ok=0; i=0; \
+while [ "$$i" -lt 30 ]; do \
+  if $(call HTTP_GET,$(1),$(SMOKE_PATH)) | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
+  i=$$((i + 1)); sleep 1; \
+done
+endef
+
 # The HTTP smoke check. curl runs in the network of the smoke container.
 # SMOKE_CMD is recursive, so SMOKE_PATH may be set after this include.
 define SMOKE_HTTP_CMD
 name=$(NAME)-smoke; \
 podman rm -f "$$name" >/dev/null 2>&1 || true; \
 podman run -d --quiet --name "$$name" -e PORT=$(PORT) $(SMOKE_RUN_ARGS) "$(LOCAL_IMAGE)" >/dev/null; \
-ok=0; i=0; \
-while [ "$$i" -lt 30 ]; do \
-  if podman run --rm --quiet --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
-  i=$$((i + 1)); sleep 1; \
-done; \
-if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! podman run --rm --quiet --network "container:$$name" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)/" 2>/dev/null | grep -qF '$(SMOKE_PAGE_NEEDLE)'; then ok=0; printf '%s\n' 'smoke: the page / lacks SMOKE_PAGE_NEEDLE' >&2; fi; \
+$(call HTTP_WAIT,--network "container:$$name"); \
+if [ "$$ok" = 1 ] && [ -n '$(SMOKE_PAGE_NEEDLE)' ] && ! $(call HTTP_GET,--network "container:$$name",/) | grep -qF '$(SMOKE_PAGE_NEEDLE)'; then ok=0; printf '%s\n' 'smoke: the page / lacks SMOKE_PAGE_NEEDLE' >&2; fi; \
 if [ "$$ok" != 1 ]; then podman logs "$$name" >&2 || true; fi; \
 podman rm -f "$$name" >/dev/null 2>&1 || true; \
 test "$$ok" = 1
@@ -207,11 +244,7 @@ done
 endef
 # Waits until the image in the pod answers SMOKE_PATH with SMOKE_NEEDLE.
 define POD_TEST_WAIT
-ok=0; i=0; \
-while [ "$$i" -lt 30 ]; do \
-  if podman run --rm --quiet --pod "$(POD)" $(CURL_IMAGE) -fsSk "https://127.0.0.1:$(PORT)$(SMOKE_PATH)" 2>/dev/null | grep -qF '$(SMOKE_NEEDLE)'; then ok=1; break; fi; \
-  i=$$((i + 1)); sleep 1; \
-done; \
+$(call HTTP_WAIT,--pod "$(POD)"); \
 if [ "$$ok" != 1 ]; then podman logs "$(POD)-$(NAME)" >&2 || true; printf '%s\n' "pod-test: the image did not answer $(SMOKE_PATH)" >&2; exit 1; fi
 endef
 SMOKE_CMD ?= $(if $(strip $(SMOKE_PATH)),$(SMOKE_HTTP_CMD),podman run --rm --quiet "$(LOCAL_IMAGE)" $(SMOKE_ARGS))
@@ -223,10 +256,6 @@ PLATFORMS ?= linux/amd64,linux/arm64
 # no qemu-user-binfmt, so the fallback installs the old pair.
 MULTIARCH_PACKAGES ?= qemu-user-binfmt
 MULTIARCH_PACKAGES_FALLBACK ?= qemu-user-static binfmt-support
-PUBLISH_PREPARE ?= if ! podman image inspect "$(LOCAL_IMAGE)" >/dev/null 2>&1; then \
-	  test -f "build/image/$(NAME)-image.tar"; \
-	  podman load -q -i "build/image/$(NAME)-image.tar"; \
-	fi
 
 .PHONY: image image-ci publish-container multiarch-host _container-image
 
@@ -249,7 +278,7 @@ _container-image:
 		--label org.opencontainers.image.version="$(or $(GITHUB_RUN_NUMBER),local)" \
 		-t "$(LOCAL_IMAGE)" "$(IMAGE_CONTEXT)"
 
-image-ci: ## Build the image, run the smoke check, save the image tar
+image-ci: ## Build the image and run the smoke check
 	@set -eu; \
 	$(THIS_MAKE) --no-print-directory image; \
 	mkdir -p build/logs; \
@@ -259,14 +288,10 @@ image-ci: ## Build the image, run the smoke check, save the image tar
 	  exit 1; \
 	fi; \
 	printf '%s\n' "smoke: passed. Log: build/logs/smoke.log ($$(wc -l < build/logs/smoke.log | tr -d ' ') lines)"; \
-	$(if $(filter 1,$(INSTALL_LAUNCHER)),$(THIS_MAKE) --no-print-directory launcher-check;) \
-	mkdir -p build/image build/summaries; \
-	rm -f "build/image/$(NAME)-image.tar"; \
-	podman save -q -o "build/image/$(NAME)-image.tar" "$(LOCAL_IMAGE)"; \
-	printf '# build\n\nImage %s saved.\n' "$(LOCAL_IMAGE)" > build/summaries/build.md
+	$(if $(filter 1,$(INSTALL_LAUNCHER)),$(THIS_MAKE) --no-print-directory launcher-check,true)
 
 publish-container: ## Match CI: push the version, and latest on the default branch
-	@$(call SDLC_LOG,publish-container,_publish-container)
+	@$(call LOG_RUN,publish-container,_publish-container)
 
 # help-group: Delivery
 multiarch-host: ## Make the host able to build the foreign platforms of PLATFORMS
@@ -304,27 +329,20 @@ _publish-container:
 	mkdir -p build build/summaries; \
 	printf '%s\n' "$$version" > build/publish-version.txt; \
 	platforms="$(strip $(PLATFORMS))"; \
-	if [ -n "$$platforms" ]; then \
-	  case "$$platforms" in *,*) $(THIS_MAKE) --no-print-directory multiarch-host ;; esac; \
-	  $(IMAGE_PREPARE); \
-	  manifest="localhost/$(IMAGE_NAME):publish"; \
-	  podman manifest rm "$$manifest" >/dev/null 2>&1 || true; \
-	  podman rmi "$$manifest" >/dev/null 2>&1 || true; \
-	  podman build $(PODMAN_NET_ARGS) --platform "$$platforms" --manifest "$$manifest" -f "$(CONTAINERFILE)" $(IMAGE_BUILD_ARGS) $(DEPS_TOKEN_BUILD_ARGS) \
-	    --label org.opencontainers.image.source="https://github.com/$(PACKAGE)" \
-	    --label org.opencontainers.image.revision="$(or $(GITHUB_SHA),local)" \
-	    --label org.opencontainers.image.version="$$version" \
-	    "$(IMAGE_CONTEXT)"; \
-	else \
-	  $(PUBLISH_PREPARE); \
-	fi; \
+	case "$$platforms" in *,*) $(THIS_MAKE) --no-print-directory multiarch-host ;; esac; \
+	$(IMAGE_PREPARE); \
+	manifest="localhost/$(IMAGE_NAME):publish"; \
+	podman manifest rm "$$manifest" >/dev/null 2>&1 || true; \
+	podman rmi "$$manifest" >/dev/null 2>&1 || true; \
+	podman build $(PODMAN_NET_ARGS) $(if $(strip $(PLATFORMS)),--platform "$$platforms") --manifest "$$manifest" -f "$(CONTAINERFILE)" $(IMAGE_BUILD_ARGS) $(DEPS_TOKEN_BUILD_ARGS) \
+	  --label org.opencontainers.image.source="https://github.com/$(PACKAGE)" \
+	  --label org.opencontainers.image.revision="$(or $(GITHUB_SHA),local)" \
+	  --label org.opencontainers.image.version="$$version" \
+	  "$(IMAGE_CONTEXT)"; \
 	tags=$$($(THIS_MAKE) -s --no-print-directory publish-tags); \
-	for tag in $$tags; do \
-	  if [ -n "$$platforms" ]; then podman manifest push --all "$$manifest" "$(IMAGE):$$tag"; \
-	  else podman tag "$(LOCAL_IMAGE)" "$(IMAGE):$$tag"; podman push "$(IMAGE):$$tag"; fi; \
-	done; \
+	for tag in $$tags; do podman manifest push --all "$$manifest" "$(IMAGE):$$tag"; done; \
 	shown=$$(printf '%s\n' "$$tags" | sed 's/^/- /'); \
-	printf '# publish-container\n\nStatus: pushed\nImage: %s\nPlatforms: %s\nTags:\n%s\n' "$(IMAGE)" "$${platforms:-native}" "$$shown" > build/summaries/publish-container.md
+	printf 'Image: %s\nPlatforms: %s\nTags:\n%s\n' "$(IMAGE)" "$${platforms:-native}" "$$shown" > build/summaries/publish-container.md
 
 # pod-test starts the image and the members of POD_MEMBERS_CMD in the pod
 # POD_TEST_POD, waits for SMOKE_PATH when it is set, and runs POD_TEST_CMD
@@ -458,9 +476,11 @@ endif
 # target of ALL_STEPS in a make of its own, in order, and stops at the
 # first that fails. The default is clean, setup, and build, then image
 # when PUBLISH_IMAGE is 1, then install when INSTALL_LAUNCHER is 1. A
-# project with its own install sets ALL_STEPS before or after the include,
-# such as ALL_STEPS = clean setup build image install.
-ALL_STEPS ?= clean setup build $(if $(filter 1,$(PUBLISH_IMAGE)),image) $(if $(filter 1,$(INSTALL_LAUNCHER)),install)
+# BUILD_CMD that calls image-ci already builds the image, so the default
+# then leaves out image. A project with its own install sets ALL_STEPS
+# before or after the include, such as
+#   ALL_STEPS = clean setup build image install
+ALL_STEPS ?= clean setup build $(if $(findstring image-ci,$(value BUILD_CMD)),,$(if $(filter 1,$(PUBLISH_IMAGE)),image)) $(if $(filter 1,$(INSTALL_LAUNCHER)),install)
 
 .PHONY: all
 

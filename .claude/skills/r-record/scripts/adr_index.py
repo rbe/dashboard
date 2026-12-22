@@ -4,15 +4,9 @@
 import sys
 from pathlib import Path
 
+from ids import repo_root
+
 COLUMNS = ("id", "status", "title", "adrs", "skills", "roadmap")
-
-
-def repo_root(start):
-    current = Path(start).resolve()
-    for candidate in [current, *current.parents]:
-        if (candidate / "docs").is_dir():
-            return candidate
-    return current
 
 
 def frontmatter(text):
