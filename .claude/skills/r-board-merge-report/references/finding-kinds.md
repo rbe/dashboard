@@ -21,13 +21,6 @@
 - Keep what code cannot state: the reason, the rejected alternative, and a rule that crosses files.
 - A fact that no assertion pins stays in the row. If one fact stays, say which.
 
-## Delete history
-
-- The file has the status `closed`. A file with the status `started` is never a finding.
-- Read the Plan, Develop, and Review sections. A sentence that gives a reason or a rejected alternative is a reason.
-- If no row or ADR that the file names states that reason, the file holds the only copy. Flag the file, quote the reason, and name the row that receives it. The words after are the words of that one sentence.
-- A living document that links to the history id keeps a dead link. Count those in the links column. `r-board-merge` edits each out.
-
 ## Contradiction
 
 - Two rows or files state opposite or unequal facts about one thing. A scope sentence or a list that differs counts.

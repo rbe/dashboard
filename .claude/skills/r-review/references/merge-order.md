@@ -33,5 +33,5 @@ This pull request is step 3 of 5. It waits for step 2.
 3. Merge OWNER/app#123 (this pull request). It stays a draft until step 2 is merged. The agent marks it ready.
 4. Owner, on the own machine, in `OWNER/library` on `master`:
    `git pull`, `make check-tag TAG=v1.1.0`, `git tag v1.1.0`, `git push origin v1.1.0`.
-5. Merge the pull request that moves the pin of `library` in `OWNER/app` from `241be99` to `#v1.1.0` and closes the history file. The agent opens it after step 4.
+5. Merge the pull request that moves the pin of `library` in `OWNER/app` from `241be99` to `#v1.1.0`. The agent opens it after step 4.
 ```

@@ -18,7 +18,7 @@ This file gives the Node facts that `r-component-upgrade` needs. It adds no step
   5. The Node version in the CI workflow, if it names one.
   6. The target of the bundler, if the project has one.
   7. `@types/node`.
-- A fresh checkout has no `node_modules`. `make format` and `make lint` then run `npm ci` first.
+- A fresh checkout has no `node_modules`. `make format` and `make lint` then run `npm ci` first. They do so too when `package-lock.json` changed since the last install.
 </rules>
 
 ## Order of a major upgrade

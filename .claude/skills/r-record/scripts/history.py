@@ -1,37 +1,30 @@
 #!/usr/bin/env python3
-"""Close the history files of a branch, or check that they are closed.
+"""Close the task of a branch: delete its history files, roadmap files, and proposals.
 
-`make history-close` and `make history-check` pass the history files that
-the branch adds or changes. close does the steps of close mode that need
-no judgement, as references/close.md says: it sets the status `closed`,
-writes the Release section when it is still `Not invoked yet.`, deletes the
-roadmap files of `roadmap:` in docs/roadmap/, and deletes the proposal
-files of `proposals:`.
+`make history-close` passes the history files that the branch adds. It does
+the steps of close mode that need no judgement, as references/close.md
+says: it deletes the history files, the roadmap files of `roadmap:`, and
+the proposal files of `proposals:`.
 It stops and writes nothing when a section is not written, when a row of
-`adrs:` is still planned, or when the file is longer than the word limit.
-It writes the paths it changed to build/history-closed.txt, one on each
+`adrs:` is still planned, or when a document that stays names a history file.
+It writes the paths it deleted to build/history-closed.txt, one on each
 line, so that `make pull-request` stages them by name.
-
-check fails when one of the files is not closed.
 """
 
-import argparse
 import re
 import sys
 from pathlib import Path
 
 import requirements_index
 
-SECTIONS = ("Plan", "Develop", "Review", "Release")
+SECTIONS = ("Plan", "Develop", "Review")
 NOT_INVOKED = "Not invoked yet."
-WORD_LIMIT = 150
-STATUS_LINE = re.compile(r"^status:.*$", re.MULTILINE)
 LIST_ITEM = re.compile(r"[A-Za-z0-9-]+")
 CLOSED_LIST = Path("build") / "history-closed.txt"
 
 
 class HistoryError(Exception):
-    """A history file that close mode cannot close yet."""
+    """A history file that is not ready for the close."""
 
 
 def split_front(text):
@@ -45,14 +38,9 @@ def split_front(text):
     raise HistoryError("has no end of its frontmatter")
 
 
-def front_value(front, key):
-    match = re.search(rf"^{key}:(.*)$", front, re.MULTILINE)
-    return match.group(1).strip() if match else ""
-
-
 def front_list(front, key):
-    value = front_value(front, key).strip("[]")
-    return LIST_ITEM.findall(value)
+    match = re.search(rf"^{key}:(.*)$", front, re.MULTILINE)
+    return LIST_ITEM.findall(match.group(1)) if match else []
 
 
 def sections(body):
@@ -67,30 +55,11 @@ def sections(body):
     return found
 
 
-def release_text(branch, default_branch):
-    return (
-        f"The merge of the branch `{branch}` into `{default_branch}` ships this slice."
-    )
-
-
-def write_release(body, branch, default_branch):
-    """The body with the Release section written, when it is not invoked yet."""
-    pattern = re.compile(
-        rf"(^## +Release\s*\n\s*){re.escape(NOT_INVOKED)}[ \t]*$", re.MULTILINE
-    )
-    return pattern.sub(
-        lambda m: m.group(1) + release_text(branch, default_branch), body, count=1
-    )
-
-
-def plan_close(root, path, branch, default_branch, statuses):
-    """The new text of one history file, or None when it is closed already."""
-    text = path.read_text(encoding="utf-8")
-    front, body = split_front(text)
-    if front_value(front, "status") == "closed":
-        return None
+def finished_front(path, statuses):
+    """The frontmatter of a history file whose task can close."""
+    front, body = split_front(path.read_text(encoding="utf-8"))
     found = sections(body)
-    for name in SECTIONS[:3]:
+    for name in SECTIONS:
         if found[name] == NOT_INVOKED:
             raise HistoryError(f"has the section {name} still `{NOT_INVOKED}`")
     planned = [i for i in front_list(front, "adrs") if statuses.get(i) == "planned"]
@@ -98,93 +67,61 @@ def plan_close(root, path, branch, default_branch, statuses):
         raise HistoryError(
             f"names the planned rows {', '.join(planned)}. Set each to `in force` or delete it"
         )
-    body = write_release(body, branch, default_branch)
-    words = len(body.split())
-    if words > WORD_LIMIT:
-        raise HistoryError(
-            f"has {words} words below its frontmatter. Shorten it to at most {WORD_LIMIT}"
-        )
-    front = STATUS_LINE.sub("status: closed", front, count=1)
-    return front + "\n" + body if body else front
+    return front
 
 
-def close(root, files, branch, default_branch):
+def paths_to_delete(root, files):
+    """The history files, then the roadmap files and the proposals that they name."""
     statuses = {row["id"]: row["status"] for row in requirements_index.rows(root)}
-    plans, roadmap_ids, proposal_ids, errors = {}, set(), set(), []
+    roadmap_ids, proposal_ids, errors = set(), set(), []
     for name in files:
-        path = root / name
         try:
-            new = plan_close(root, path, branch, default_branch, statuses)
+            front = finished_front(root / name, statuses)
         except HistoryError as error:
             errors.append(f"{name} {error}.")
             continue
-        if new is None:
-            continue
-        plans[name] = new
-        front, _ = split_front(new)
         roadmap_ids.update(front_list(front, "roadmap"))
         proposal_ids.update(front_list(front, "proposals"))
+    paths = [
+        *files,
+        *(f"docs/roadmap/{ident}.md" for ident in sorted(roadmap_ids)),
+        *(f"docs/proposals/{ident}.md" for ident in sorted(proposal_ids)),
+    ]
+    return [path for path in paths if (root / path).is_file()], errors
+
+
+def mentions(root, files, paths):
+    """An error for each document that stays and names one of the history files."""
+    errors = []
+    for document in sorted((root / "docs").rglob("*.md")):
+        name = document.relative_to(root).as_posix()
+        if name in paths:
+            continue
+        text = document.read_text(encoding="utf-8")
+        for ident in (Path(file).stem for file in files):
+            if re.search(rf"{re.escape(ident)}(?![A-Za-z0-9-])", text):
+                errors.append(f"{name} names {ident}. Name the pull request instead.")
+    return errors
+
+
+def close(root, files):
+    paths, errors = paths_to_delete(root, files)
+    errors += mentions(root, files, paths)
     if errors:
         for line in errors:
             print(f"history-close: {line}", file=sys.stderr)
         print("history-close: nothing written.", file=sys.stderr)
         return 1
-    changed = []
-    for name, new in plans.items():
-        (root / name).write_text(new, encoding="utf-8")
-        changed.append(name)
-        print(f"history-close: closed {name}.")
-    for folder, ident in [
-        *(("roadmap", item) for item in sorted(roadmap_ids)),
-        *(("proposals", item) for item in sorted(proposal_ids)),
-    ]:
-        target = Path("docs") / folder / f"{ident}.md"
-        if (root / target).is_file():
-            (root / target).unlink()
-            changed.append(str(target))
-            print(f"history-close: deleted {target}.")
-    if not plans:
-        print("history-close: no open history file on this branch.")
-    (root / CLOSED_LIST).parent.mkdir(parents=True, exist_ok=True)
-    (root / CLOSED_LIST).write_text(
-        "".join(f"{item}\n" for item in changed), encoding="utf-8"
-    )
+    for path in paths:
+        (root / path).unlink()
+        print(f"history-close: deleted {path}.")
+    if not files:
+        print("history-close: no history file on this branch.")
+    closed_list = root / CLOSED_LIST
+    closed_list.parent.mkdir(parents=True, exist_ok=True)
+    closed_list.write_text("".join(f"{path}\n" for path in paths), encoding="utf-8")
     return 0
-
-
-def check(root, files):
-    open_files = []
-    for name in files:
-        try:
-            front, _ = split_front((root / name).read_text(encoding="utf-8"))
-        except HistoryError as error:
-            open_files.append(f"{name} {error}")
-            continue
-        if front_value(front, "status") != "closed":
-            open_files.append(
-                f"{name} has the status {front_value(front, 'status') or 'none'}"
-            )
-    if open_files:
-        for line in open_files:
-            print(f"history-check: {line}.", file=sys.stderr)
-        print("history-check: run make history-close.", file=sys.stderr)
-        return 1
-    print(f"history-check: {len(files)} history files of this branch are closed.")
-    return 0
-
-
-def main(argv):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("close", "check"))
-    parser.add_argument("--branch", default="")
-    parser.add_argument("--default-branch", default="")
-    parser.add_argument("files", nargs="*")
-    args = parser.parse_args(argv)
-    root = Path.cwd()
-    if args.command == "check":
-        return check(root, args.files)
-    return close(root, args.files, args.branch, args.default_branch)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(close(Path.cwd(), sys.argv[1:]))

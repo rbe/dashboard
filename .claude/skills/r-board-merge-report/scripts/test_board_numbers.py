@@ -33,7 +33,7 @@ ADR = (
     "## Rule\n\nOne two three.\n"
 )
 HISTORY = (
-    "---\nid: H-2026-11-22-slug\ntitle: Slug\nstatus: closed\n"
+    "---\nid: H-2026-11-22-slug\ntitle: Slug\n"
     "adrs: [R-2]\nroadmap: []\n---\n\n# Slug\n\n## Plan\n\nOne sentence here.\n"
 )
 
@@ -63,7 +63,7 @@ def by_id(rows):
 
 
 class BoardNumbersTest(unittest.TestCase):
-    def test_the_units_are_the_rows_the_adrs_and_the_history_files(self):
+    def test_the_units_are_the_rows_and_the_adrs(self):
         """id: R-77"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -71,12 +71,11 @@ class BoardNumbersTest(unittest.TestCase):
             rows = by_id(board_numbers.numbers(root))
             self.assertEqual(
                 sorted(rows),
-                ["ADR-0001", "H-2026-11-22-slug", "R-1", "R-2"],
+                ["ADR-0001", "R-1", "R-2"],
             )
             self.assertEqual(rows["R-1"]["kind"], "requirement")
             self.assertEqual(rows["R-2"]["status"], "in force")
             self.assertEqual(rows["ADR-0001"]["status"], "Accepted")
-            self.assertEqual(rows["H-2026-11-22-slug"]["status"], "closed")
 
     def test_a_planned_row_is_out_of_scope(self):
         """id: R-77"""
@@ -134,10 +133,10 @@ class BoardNumbersTest(unittest.TestCase):
             root = Path(tmp)
             sample(root)
             rows = by_id(board_numbers.numbers(root))
-            self.assertEqual(rows["R-2"]["lists"], 2)
+            self.assertEqual(rows["R-2"]["lists"], 1)
             self.assertEqual(rows["R-1"]["lists"], 0)
 
-    def test_a_history_list_is_counted_and_a_history_link_is_not(self):
+    def test_a_history_file_counts_neither_as_a_list_nor_as_a_link(self):
         """id: R-77"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -145,11 +144,11 @@ class BoardNumbersTest(unittest.TestCase):
             write(
                 root,
                 "docs/history/H-2026-11-23-other.md",
-                "---\nid: H-2026-11-23-other\nstatus: closed\n"
+                "---\nid: H-2026-11-23-other\n"
                 "adrs: [R-2]\n---\n\nSee [R-2](../requirements/record.md#r-2).\n",
             )
             rows = by_id(board_numbers.numbers(root))
-            self.assertEqual(rows["R-2"]["lists"], 3)
+            self.assertEqual(rows["R-2"]["lists"], 1)
             self.assertEqual(rows["R-2"]["links"], 1)
 
     def test_rows_of_two_requirement_files_are_units_and_a_link_across_files_counts(
@@ -179,14 +178,14 @@ class BoardNumbersTest(unittest.TestCase):
             text = board_numbers.render(board_numbers.numbers(root))
             lines = text.splitlines()
             self.assertEqual(
-                lines[0], "board[4]{id,kind,status,words,tests,links,lists,names}:"
+                lines[0], "board[3]{id,kind,status,words,tests,links,lists,names}:"
             )
             self.assertIn(
                 "  R-1,requirement,in force,7,2,0,0,"
                 "tests/test_sample.py::test_one;tests/test_sample.py::test_two",
                 lines,
             )
-            self.assertEqual(lines[-1], "total: 4 units, 25 words")
+            self.assertEqual(lines[-1], "total: 3 units, 18 words")
 
     def test_the_names_of_the_tests_of_an_id_are_printed_sorted_in_one_line(self):
         """id: R-77"""

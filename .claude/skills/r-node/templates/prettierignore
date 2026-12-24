@@ -1,7 +1,10 @@
 # Prettier formats the code of the project. It does not format the
 # installed skills, the build output, or the board. The scripts of
-# `r-record` read the board documents line by line.
+# `r-record` read the board documents line by line. The workflow files are
+# copies of the templates of `r-github-pipeline`.
 .claude/
+.github/workflows/ci.yml
+.github/workflows/publish-client.yml
 apm_modules/
 apm.lock.yaml
 build/

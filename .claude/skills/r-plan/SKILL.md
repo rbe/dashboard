@@ -36,7 +36,7 @@ The general rules in `CLAUDE.md` apply.
 9. If the owner chooses to implement now: create the branch of the slice with `git checkout -b <slug>` and ask `r-record` for a history file.
    Ask `r-record` to write the Plan section: the questions and answers, the boundary and the pattern, the lines of step 2, and each ADR id.
    Each answer that a test must prove becomes a requirement row, or an ADR as step 6 says. `r-develop` names those ids in the tests.
-   Develop, Review, and Release read `Not invoked yet.`
+   Develop and Review read `Not invoked yet.`
 10. If the owner chooses to implement later: ask `r-record` for a proposal id and write `docs/proposals/<id>.md`. Ask `r-record` for the roadmap row that names the proposal. Create no history file.
 </steps>
 

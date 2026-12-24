@@ -16,7 +16,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 3. If the document does not exist, copy its template: `roadmap.md` (one file for each roadmap row), `adr.md`, `proposal.md`, `history.md`, or `glossary.md`. Keep the layout. Before you write frontmatter or a table row for the first time in a task, read `references/documents.md`.
 4. If a choice must hold, read `references/adr.md` and write it where it says. If no home fits, ask the user.
 5. If the document is an ADR, follow `references/adr.md`.
-6. If the caller asks for a new history file or for a stage section, read `references/history.md`. Write a new file from `templates/history.md`. Set `roadmap:` to the row of the task, and add that row when the task has none.
+6. If the caller asks for a new history file or for a stage section, read `references/history.md`. Write a new file from `templates/history.md`. Set `roadmap:` to the row of the task, and add that row when the task has none. If the branch already closed its file, write a new one for the next work on that branch.
 7. If a stage asks for its section, write it in sentences: what the stage did, each gate with its result, and what the stage left alone. Replace `Not invoked yet.` and keep the heading. Update the frontmatter lists.
 8. If another skill asks for its line, add the line to the section of the stage that runs, as `python: the language skill for the Python files.` or `security: no listener, no secret.` Add the skill name to `skills` in the frontmatter. That skill opens no history file. If no history file is open, add no line.
 9. If a document or a table row is deleted, delete it and nothing else. No document is rewritten.
@@ -26,7 +26,7 @@ The agent writes each document by hand from a template in `templates/` beside th
 
 <mode name="close">
 <steps>
-1. Read `references/close.md` and do its steps in order. `make history-close` does the steps that need no judgement, and `make pull-request` runs it.
+1. Read `references/close.md` and do its steps in order. `make history-close` deletes the history file, its roadmap rows, and its proposals, and `make pull-request` runs it.
 </steps>
 </mode>
 
@@ -41,8 +41,8 @@ The agent writes each document by hand from a template in `templates/` beside th
 - A defect that the owner reports gets a roadmap row of the kind `defect` through `r-record`, then starts at `r-develop`. A defect with no known expected behaviour starts at `r-plan`. Read `references/defect-report.md` before you write the report of a defect.
 - A question that the owner has not answered is never in a history file.
 - To read one requirement row or one ADR, run `make req ID=<ids>`. To find rows, run `make req Q=<word>`, `OWNER=<skill>`, or `STATUS=planned`. Do not open a whole file of `docs/requirements/` for one row.
-- A deleted id has no target. After the delete, run `make links`. A history file keeps the id as it is.
-- One task has one history file. A deferred slice is a roadmap row with a proposal and has no history file.
+- A deleted id has no target. After the delete, run `make links`.
+- One open task has one history file, and the default branch has none. A deferred slice is a roadmap row with a proposal and has no history file.
 - `r-onboard` and setup mode of `r-project-setup` open no history file, and their commits go on the default branch. An agent on another task opens a history file only when an id names it.
 - `make ids` matches the `id:` line in the header or the metadata of a test. A roadmap row is work, not a rule, and it is deleted when the slice closes. A test does not name it.
 - A test for a fixed defect names the ADR or the requirement row that states the fixed behaviour.

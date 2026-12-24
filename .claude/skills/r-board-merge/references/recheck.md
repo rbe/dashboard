@@ -4,7 +4,7 @@ Read each unit in full and run `make board-numbers IDS="<ids>"`. Stop at the fir
 
 ## All actions
 
-- Each id is a unit in scope: a requirement row in force, an ADR, or a history file.
+- Each id is a unit in scope: a requirement row in force or an ADR.
 - The text of the report still holds. A row that changed since the report fails the check.
 
 ## merge
@@ -30,8 +30,3 @@ Read each unit in full and run `make board-numbers IDS="<ids>"`. Stop at the fir
 - For a contradiction, the row that is false is the row that the finding names. Search the board and the code once more for a third row that states the same false fact.
 - The corrected sentence is true against the code, and it states no new fact that the code does not show.
 - If the code is wrong and the row is right, stop. That is a task for `r-develop`. Change no code.
-
-## delete
-
-- The status of the file is `closed`.
-- If no row states a reason of the file, the reason moves first. The report named the row. If it named none, stop.

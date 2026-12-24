@@ -848,14 +848,11 @@ class RoadmapTest(unittest.TestCase):
         )
 
 
-def history_text(
-    status="started", review="The gates passed.", release="Not invoked yet."
-):
+def history_text(review="The gates passed."):
     return (
         "---\n"
         "id: H-2026-12-13-close\n"
         "title: Close\n"
-        f"status: {status}\n"
         "adrs: [R-2]\n"
         "skills: [r-review]\n"
         "roadmap: [W-3]\n"
@@ -864,8 +861,7 @@ def history_text(
         "# Close\n\n"
         "## Plan\n\nNot invoked.\n\n"
         "## Develop\n\nThe target closes.\n\n"
-        f"## Review\n\n{review}\n\n"
-        f"## Release\n\n{release}\n"
+        f"## Review\n\n{review}\n"
     )
 
 
@@ -899,36 +895,27 @@ class HistoryCloseTest(unittest.TestCase):
     def close(self):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            code = history.close(self.root, [self.NAME], "task", "main")
+            code = history.close(self.root, [self.NAME])
         return code, out.getvalue() + err.getvalue()
 
-    def test_close_sets_the_status_writes_release_and_deletes_the_roadmap_row_and_the_proposal(
-        self,
-    ):
+    def test_close_deletes_the_history_file_the_roadmap_row_and_the_proposal(self):
         """id: R-58"""
         self.write(self.NAME, history_text())
-        code, _ = self.close()
-        self.assertEqual(code, 0)
-        text = self.read(self.NAME)
-        self.assertIn("status: closed", text)
-        self.assertIn(
-            "The merge of the branch `task` into `main` ships this slice.", text
-        )
-        self.assertFalse((self.root / "docs/roadmap/W-3.md").exists())
-        self.assertTrue((self.root / "docs/roadmap/W-5.md").exists())
-        self.assertFalse((self.root / "docs/proposals/P-4.md").exists())
-        self.assertEqual(
-            self.read("build/history-closed.txt").split(),
-            [self.NAME, "docs/roadmap/W-3.md", "docs/proposals/P-4.md"],
-        )
-
-    def test_close_keeps_a_release_section_that_says_the_slice_does_not_ship(self):
-        """id: R-58"""
-        self.write(
-            self.NAME, history_text(release="Not invoked: this slice does not ship.")
-        )
         self.assertEqual(self.close()[0], 0)
-        self.assertIn("Not invoked: this slice does not ship.", self.read(self.NAME))
+        deleted = [self.NAME, "docs/roadmap/W-3.md", "docs/proposals/P-4.md"]
+        for name in deleted:
+            self.assertFalse((self.root / name).exists(), name)
+        self.assertTrue((self.root / "docs/roadmap/W-5.md").exists())
+        self.assertEqual(self.read("build/history-closed.txt").split(), deleted)
+
+    def test_close_writes_nothing_when_a_heading_is_missing(self):
+        """id: R-26"""
+        before = history_text().replace("## Develop", "## Work")
+        self.write(self.NAME, before)
+        code, output = self.close()
+        self.assertEqual(code, 1)
+        self.assertIn("has no heading Develop", output)
+        self.assertEqual(self.read(self.NAME), before)
 
     def test_close_writes_nothing_when_the_review_section_is_not_written(self):
         """id: R-58"""
@@ -951,31 +938,7 @@ class HistoryCloseTest(unittest.TestCase):
         code, output = self.close()
         self.assertEqual(code, 1)
         self.assertIn("planned rows R-2", output)
-        self.assertIn("status: started", self.read(self.NAME))
-
-    def test_close_writes_nothing_when_the_file_is_above_the_word_limit(self):
-        """id: R-58"""
-        self.write(self.NAME, history_text(review="word " * 150))
-        code, output = self.close()
-        self.assertEqual(code, 1)
-        self.assertIn("Shorten it to at most 150", output)
-        self.assertIn("status: started", self.read(self.NAME))
-
-    def test_close_leaves_a_closed_file_as_it_is(self):
-        """id: R-58"""
-        before = history_text(status="closed")
-        self.write(self.NAME, before)
-        self.assertEqual(self.close()[0], 0)
-        self.assertEqual(self.read(self.NAME), before)
-        self.assertEqual(self.read("build/history-closed.txt"), "")
-
-    def test_check_fails_on_an_open_file_and_passes_on_a_closed_file(self):
-        """id: R-58"""
-        self.write(self.NAME, history_text())
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            self.assertEqual(history.check(self.root, [self.NAME]), 1)
-            self.write(self.NAME, history_text(status="closed"))
-            self.assertEqual(history.check(self.root, [self.NAME]), 0)
+        self.assertTrue((self.root / self.NAME).exists())
 
 
 if __name__ == "__main__":
