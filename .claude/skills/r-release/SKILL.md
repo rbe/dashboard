@@ -13,8 +13,8 @@ The general rules in `CLAUDE.md` apply.
 1. If the change touches the workflow, the version, publish, the image, cleanup, or retention, invoke `r-github-pipeline`.
 2. Invoke `r-project-setup` only if that same change adds or overrides a Make target.
 3. If the branch of the slice is already merged into the default branch, stop. Tell the owner that the close now needs a new branch and a second pull request.
-4. If this task does not ship, ask `r-record` to write the Release section `Not invoked: this slice does not ship.` Commit the history file on the branch, push the branch, and stop.
-5. Read the Review section of the history file. Stop if the section does not report all six gates as passed, or if `make gates-check` fails. Stop if a finding is neither fixed nor a roadmap row.
+4. If this task does not ship, tell the owner that the branch stays without a merge, and stop.
+5. Stop if `make gates-check` fails. Read the Review section of the history file. After the close, `git log -p --diff-filter=D origin/<default branch>..HEAD -- docs/history/` prints it. Stop if it names a failed gate, or a finding that is neither fixed nor a roadmap row.
 6. If the repository has `.github/workflows` and `r-github-pipeline` is installed, run `make ci-status WAIT=1` for the head of the branch. If the repository has no workflow, run the gate targets of the general rules. Stop if the target or a gate fails.
 7. If the request did not ask for a ship, ask the owner whether the test of the pull request passed. Stop if the owner says no.
 8. Run `make history-check`. If it fails, run `make history-close`, as close mode of `r-record` says. Commit each path of `build/history-closed.txt` on the same branch, and push if `origin` exists. The first line of that commit says that the task is closed.

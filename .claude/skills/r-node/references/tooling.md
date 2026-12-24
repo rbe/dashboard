@@ -21,10 +21,11 @@
 | Variable | What it does |
 | --- | --- |
 | `NODE_INSTALL` | It runs `npm ci` through `$(NODE)`. |
-| `NODE_DEPS` | If the folder has a `package-lock.json` and no `node_modules`, it unpacks `build/deps/node_modules.tar`. If that file is missing, it runs `NODE_INSTALL`. Without `package-lock.json` it does nothing. |
-| `NODE_SETUP` | The command for `SETUP_CMD`. It runs `NODE_INSTALL` and then `npm audit --audit-level=high`, which only warns. If `CI` is set, it packs `node_modules` into `build/deps/node_modules.tar` and writes `build/summaries/setup.md`. |
+| `NODE_DEPS` | If the folder has a `package-lock.json` and no `node_modules`, it unpacks `build/deps/node_modules.tar` when that file exists. Then it runs `NODE_INSTALL` if `package-lock.json` differs from its copy in `node_modules`, or if there is no copy. Without `package-lock.json` it does nothing. |
+| `NODE_SETUP` | The command for `SETUP_CMD`. It runs `NODE_INSTALL`, copies `package-lock.json` into `node_modules`, and then runs `npm audit --audit-level=high`, which only warns. If `CI` is set, it packs `node_modules` into `build/deps/node_modules.tar` and writes `build/summaries/setup.md`. |
 
 - The folder is the one of `NODE_WORKDIR`. With `NODE_WORKDIR = /work/ui`, `node_modules` is `ui/node_modules`, and the archive stays in `build/deps/`.
+- The copy is `node_modules/.installed-package-lock.json`. After a `git pull` that changed a dependency, the next target runs `npm ci` once. No one deletes `node_modules` by hand. A failed `npm ci` leaves no copy, so the next target tries again. After `make npm ARGS='install ...'` the next target runs `npm ci` once too.
 - The CI jobs after `setup` run on other machines. `ci.yml` hands `build/deps/` to them as the artifact `deps`.
 - A public dependency such as `github:OWNER/REPO#TAG` needs no token and no git, because npm downloads the tarball of the commit in the lock file.
 - A private dependency needs `DEPS_REPOS` and `DEPS_TOKEN`. Then `NODE_INSTALL` runs in `NODE_DEPS_IMAGE`, the full Node image, which has git. It passes `DEPS_TOKEN` and runs `DEPS_GIT_AUTH`. A project with its own `NODE` keeps its image and its arguments.

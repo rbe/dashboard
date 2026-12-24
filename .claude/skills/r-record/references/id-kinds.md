@@ -4,7 +4,7 @@
 - Requirement row: one row of a file in `docs/requirements/`, id `R-`. A repository with no `docs/adr/` gives the row a status: `planned` or `in force`.
 - ADR: `docs/adr/<id>.md`, id `ADR-`. The status is `Accepted` or `Superseded`.
 - Proposal (the plan of one roadmap row): `docs/proposals/<id>.md`, id `P-`. The status is `open` or `started`. `r-record` deletes the file when the slice closes.
-- History file (a started slice): `docs/history/<id>.md`, id `H-` plus the day the file is created and a slug, as `H-2026-11-20-slugify`. The status is `started` or `closed`. The branch of the slice has the slug as its name.
+- History file (a started slice): `docs/history/<id>.md`, id `H-` plus the day the file is created and a slug, as `H-2026-11-20-slugify`. The file exists only while the task is open. `make history-close` deletes it. The branch of the slice has the slug as its name.
 
 ## The form of a new id
 

@@ -28,10 +28,9 @@ supersedes: []
 - A proposal and a history file use the same keys.
 - `decisions` and `issues` are read-only legacy keys of a file written before the roadmap table. A script that reads `roadmap` also reads these two. A new file does not use them.
 - A list key other than `skills` holds ids only, written as `[a, b]` on one line. An empty list is `[]`. A list is never missing its brackets, never text, and never a bare id. A script can then read each list as a list of ids.
-- Field rule: a list holds ids only. `make ids` fails on any other item. A document is not rewritten when a row is deleted later, a history file included. A list that names a deleted id stays valid.
+- Field rule: a list holds ids only. `make ids` fails on any other item. A document is not rewritten when a row is deleted later. A list that names a deleted id stays valid.
 - The id of a requirement row goes in `adrs`, where the repository keeps no `docs/adr/`. The id of a roadmap row goes in `roadmap`, and a proposal id in `proposals`.
 - A text or an explanation does not go in a list. It goes in the body.
-- The text of a history file keeps the id of a deleted row as plain text.
 
 ## What `make links` writes
 

@@ -11,7 +11,7 @@ The general rules in `CLAUDE.md` apply.
 
 <steps>
 1. Read the history file of the task.
-   If there is none, create the branch of the slice with `git checkout -b <slug>` and ask `r-record` for a history file.
+   If there is none, create the branch of the slice with `git checkout -b <slug>` and ask `r-record` for a history file. A fix after the owner's test stays on the branch of its pull request.
    The Plan section is then one sentence that says why `r-plan` was not invoked.
    If the slice starts from a proposal, the Plan section cites the proposal id.
 2. Read `docs/skill-index.toon`. Invoke each row whose `stages` names `r-develop` and whose `files` or `names` match the files in hand.
@@ -32,7 +32,8 @@ The general rules in `CLAUDE.md` apply.
 9. If a source or test file changed after the last run of `make coverage`, run `make coverage` again.
    Stop when `build/coverage/diff.md` is missing.
    If the change has only test files or documents, the report has no line. Write that in the Develop section.
-10. Ask `r-record` to write the Develop section. It says that `r-review` runs the gates.
+10. If the change alters what a user sees, types, or configures, update `README.md` or the manual that describes it in the same change. Describe the system as it is now, not what changed.
+11. Ask `r-record` to write the Develop section. It says that `r-review` runs the gates.
 </steps>
 
 <rules>

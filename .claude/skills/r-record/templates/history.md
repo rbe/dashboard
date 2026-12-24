@@ -1,7 +1,6 @@
 ---
 id: H-0000-00-00-slug
 title: [the slice in a few words]
-status: started
 adrs: []
 skills: []
 roadmap: []
@@ -19,9 +18,5 @@ proposals: []
 Not invoked yet.
 
 ## Review
-
-Not invoked yet.
-
-## Release
 
 Not invoked yet.

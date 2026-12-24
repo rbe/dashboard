@@ -759,6 +759,17 @@ class ReviewRulesTest(unittest.TestCase):
         self.assertIn("the defect report form of `r-record`", review)
         self.assertNotIn("the mechanism", review)
 
+    def test_develop_updates_the_manual_and_review_checks_it(self):
+        """id: R-2026-12-23-2ak"""
+        self.assertIn(
+            "update `README.md` or the manual that describes it in the same change",
+            self.skill("r-develop"),
+        )
+        self.assertIn(
+            "that `README.md` or the manual does not describe is a finding",
+            self.skill("r-review"),
+        )
+
     def test_only_the_release_skill_states_the_staging_rule(self):
         """id: R-114"""
         rule = "Never run `git add -A`, `git add .`, or `git commit -a`."
@@ -1819,16 +1830,15 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         ):
             self.assertIn(sentence, text)
 
-    def test_close_deletes_the_proposal_and_shortens_the_history_file(self):
+    def test_close_deletes_the_proposal_and_the_history_file(self):
         """id: R-58"""
         record = ROOT / "skills" / "r-record"
         close = (record / "references" / "close.md").read_text(encoding="utf-8")
         for sentence in (
-            "5. The target deletes the file `docs/proposals/<id>.md` of each id"
-            " in `proposals:`.",
-            "6. Before the target runs, shorten the history file to at most 150"
-            " words below its frontmatter.",
-            "Keep what changed, the ids, the gate results, and what was not run.",
+            "4. The target deletes the history file, the file"
+            " `docs/roadmap/<id>.md` of each id in `roadmap:`, and the file"
+            " `docs/proposals/<id>.md` of each id in `proposals:`.",
+            "2. Before the target runs, move each declined idea that must stay known",
         ):
             self.assertIn(sentence, close)
         self.assertNotIn("status to `done`", close)
@@ -1931,7 +1941,7 @@ class MakeAndPodmanInterfaceTest(unittest.TestCase):
         self.assertIn("\ngh-image: ## ", gh_mk)
         self.assertEqual(host_calls(self.PIPELINE / "gh.mk"), [])
         self.assertEqual(sdlc.count("$(GH) api"), 15)
-        self.assertEqual(gh_mk.count("$(GH) api"), 2)
+        self.assertEqual(gh_mk.count("$(GH) api"), 4)
         self.assertEqual(host_calls(self.PIPELINE / "sdlc.mk"), [])
         for target in (
             "cleanup-container-versions",

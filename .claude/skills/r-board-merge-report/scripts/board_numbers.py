@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Count the words, the tests, and the links of each board unit, and name the tests.
 
-A unit is an in force requirement row, an ADR, or a history file. A planned
-row is out of scope. The numbers are the base of the merge report. The agent
-does not count.
+A unit is an in force requirement row or an ADR. A planned row and a history
+file are out of scope. The numbers are the base of the merge report. The
+agent does not count.
 """
 
 import re
@@ -135,14 +135,13 @@ def row_units(root):
 
 def file_units(root):
     found = []
-    for folder, kind in (("adr", "adr"), ("history", "history")):
-        for path in sorted((root / "docs" / folder).glob("*.md")):
-            front, body = split_front(path.read_text(encoding="utf-8"))
-            data = scalars(front)
-            ident = data.get("id", "")
-            if WHOLE.fullmatch(ident):
-                words = word_count("\n".join(body))
-                found.append(unit(ident, kind, data.get("status", ""), words, path))
+    for path in sorted((root / "docs" / "adr").glob("*.md")):
+        front, body = split_front(path.read_text(encoding="utf-8"))
+        data = scalars(front)
+        ident = data.get("id", "")
+        if WHOLE.fullmatch(ident):
+            words = word_count("\n".join(body))
+            found.append(unit(ident, "adr", data.get("status", ""), words, path))
     return found
 
 
@@ -205,13 +204,12 @@ def mentions(root):
     """Each link and each frontmatter list item that names an id.
 
     Each mention is (id, file, line number, kind), the kind is link or list.
-    A frontmatter list of a history file counts, because it names an id
-    that the slice wrote or proved. A link in the text of a history file
-    does not count, because the text keeps the ids that were deleted later.
+    A history file does not count, because the close of its task deletes it.
     """
     found = []
     for path in sorted((root / "docs").rglob("*.md")):
-        is_history = "history" in path.relative_to(root / "docs").parts[:-1]
+        if "history" in path.relative_to(root / "docs").parts[:-1]:
+            continue
         text = path.read_text(encoding="utf-8")
         front, _ = split_front(text)
         for number, line in enumerate(text.splitlines(), 1):
@@ -221,8 +219,6 @@ def mentions(root):
                 for item in match.group(1).split(",") if match else []:
                     if WHOLE.fullmatch(item.strip().strip("'\"")):
                         found.append((item.strip().strip("'\""), path, number, "list"))
-                continue
-            if is_history:
                 continue
             for match in ID_LINK.finditer(line):
                 found.append((match.group(1), path, number, "link"))

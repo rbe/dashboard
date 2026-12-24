@@ -11,8 +11,9 @@
 # sets NODE_RUN_ARGS, NODE_WORKDIR, or NODE_USER and keeps this NODE.
 #
 # The dependencies of package-lock.json come from three shell commands:
-# NODE_INSTALL runs npm ci, NODE_DEPS installs or unpacks node_modules
-# when the folder has none, and NODE_SETUP is the command for SETUP_CMD.
+# NODE_INSTALL runs npm ci, NODE_DEPS unpacks or installs node_modules when
+# it is missing or older than the lock file, and NODE_SETUP is the command
+# for SETUP_CMD.
 # The folder is the one of NODE_WORKDIR. A project that sets one of the
 # three, before or after the include, keeps its own.
 #
@@ -59,7 +60,7 @@ NODE_USER ?= --user $(PYTHON_UID):$(PYTHON_GID)
 NODE ?= podman run --rm --quiet $(if $(strip $(NODE_USER)),$(PYTHON_USERNS) $(NODE_USER)) -e HOME=/tmp -e CI \
 	-e NODE_V8_COVERAGE -e npm_config_cache=/tmp/npm-cache \
 	-e npm_config_update_notifier=false $(PODMAN_NET_ARGS) -v "$(CURDIR)":/work:Z -w $(NODE_WORKDIR) \
-	$(NODE_RUN_ARGS) $(if $(NODE_WITH_DEPS),$(DEPS_TOKEN_ENV) $(NODE_DEPS_IMAGE),$(NODE_IMAGE))
+	$(NODE_RUN_ARGS) $(if $(value NODE_WITH_DEPS),$(DEPS_TOKEN_ENV) $(NODE_DEPS_IMAGE),$(NODE_IMAGE))
 # Host mode (TOOLS=host of podman-python.mk): node and npm run from PATH.
 # It replaces a NODE that the project set before the include. A
 # NODE_WORKDIR below /work makes the command cd into the same folder
@@ -84,11 +85,29 @@ NODE_INSTALL ?= $(if $(NODE_PRIVATE_DEPS),$(foreach NODE_WITH_DEPS,1,$(NODE)) sh
 NODE_DIR = .$(NODE_SUBDIR)
 NODE_MODULES_TAR ?= build/deps/node_modules.tar
 
-# The node_modules of a job: nothing without package-lock.json or with
-# node_modules, else the archive of setup, else npm ci.
-NODE_DEPS ?= if [ -f $(NODE_DIR)/package-lock.json ] && [ ! -d $(NODE_DIR)/node_modules ]; then \
-	  if [ -f $(NODE_MODULES_TAR) ]; then tar -xf $(NODE_MODULES_TAR) -C $(NODE_DIR); \
-	  else $(NODE_INSTALL); fi; \
+# After a successful install, NODE_KEEP_LOCK copies the lock file into
+# node_modules. NODE_DEPS compares the two files, so a git pull that
+# changed a dependency leads to one new npm ci, and an unchanged lock file
+# to none. A failed npm ci leaves no copy, so the next target tries again.
+NODE_LOCK = $(NODE_DIR)/package-lock.json
+NODE_INSTALLED_LOCK = $(NODE_DIR)/node_modules/.installed-package-lock.json
+NODE_KEEP_LOCK = if [ -f $(NODE_LOCK) ]; then \
+	  mkdir -p $(NODE_DIR)/node_modules && cp $(NODE_LOCK) $(NODE_INSTALLED_LOCK); \
+	fi
+
+# The node_modules of a job: nothing without package-lock.json. Without
+# node_modules, it unpacks the archive of setup, which holds the copy of the
+# lock file. Then it runs npm ci when that copy is missing or differs. The
+# exit stops a caller that joins the commands with a semicolon.
+NODE_DEPS ?= if [ -f $(NODE_LOCK) ]; then \
+	  if [ ! -d $(NODE_DIR)/node_modules ] && [ -f $(NODE_MODULES_TAR) ]; then \
+	    tar -xf $(NODE_MODULES_TAR) -C $(NODE_DIR) || exit 1; \
+	  fi; \
+	  if ! cmp -s $(NODE_LOCK) $(NODE_INSTALLED_LOCK); then \
+	    echo "$(NODE_LOCK) is new or changed since the last install: running npm ci"; \
+	    rm -f $(NODE_INSTALLED_LOCK); \
+	    { $(NODE_INSTALL) && $(NODE_KEEP_LOCK); } || exit 1; \
+	  fi; \
 	fi
 
 # The setup of a Node project: npm ci, then npm audit, which only warns. In
@@ -96,6 +115,7 @@ NODE_DEPS ?= if [ -f $(NODE_DIR)/package-lock.json ] && [ ! -d $(NODE_DIR)/node_
 # on other machines, and writes the summary. A project with no dependency
 # gets an empty node_modules, so the archive always exists.
 NODE_SETUP ?= $(NODE_INSTALL) \
+	&& $(NODE_KEEP_LOCK) \
 	&& { $(NODE) npm audit --audit-level=high || echo "npm audit reported advisories; continuing"; } \
 	&& if [ -n "$${CI:-}" ]; then \
 	  mkdir -p build/deps build/summaries $(NODE_DIR)/node_modules \

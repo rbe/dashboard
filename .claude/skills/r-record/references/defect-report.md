@@ -14,5 +14,5 @@ A defect report lets a person who was not in the conversation act on it. A findi
 ## Where it stands
 
 - A defect that waits is a roadmap row of the kind `defect`. Its proposal file holds the report.
-- A finding that is fixed in the change has parts 1 to 5 as sentences in the Review section of the history file.
+- A finding that is fixed in the change has parts 1 to 5 as sentences in the Review section of the history file, and so in the pull request.
 - A report that hands the defect to an agent also gives the files that the agent owns, as the Agents section of `CLAUDE.md` says.

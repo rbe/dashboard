@@ -92,28 +92,37 @@ links-check: ## Fail when an id in a document is not a link
 	$(PYTHON) "$(RECORD_DIR)scripts/links.py" check
 
 # history-close and history-check read the history files that the branch
-# adds or changes: the diff against DIFF_BASE of tools.mk and each
-# untracked file under docs/history/. Without tools.mk the base is HEAD.
+# adds since DIFF_BASE of tools.mk: in its commits, in the work tree, and
+# untracked. Without tools.mk the base is HEAD.
 # history-close does the steps of close mode that need no judgement
 # (references/close.md), and pull-request of r-github-pipeline runs it
-# before it opens the pull request. history-check fails while one of the
-# files is not closed. The base and the branch come from Git on the host,
+# before it opens the pull request. It deletes files, so it stops when a
+# change under HISTORY_DIRS is not committed: Git must hold each text
+# first, and an earlier delete must be in a commit. history-check fails
+# while the branch has such a file. The base comes from Git on the host,
 # because the Python image may have no Git.
 HISTORY_BASE = $(or $(DIFF_BASE),git rev-parse -q --verify HEAD)
+HISTORY_DIRS = docs/history docs/roadmap docs/proposals
 HISTORY_FILES = base=$$($(HISTORY_BASE)); \
-	files=$$({ git diff --name-only --diff-filter=AM "$$base" -- docs/history/ 2>/dev/null; \
+	files=$$({ git diff --name-only --no-renames --diff-filter=A "$$base" HEAD -- docs/history/ 2>/dev/null; \
+	  git diff --name-only --no-renames --diff-filter=A "$$base" -- docs/history/ 2>/dev/null; \
 	  git ls-files --others --exclude-standard -- docs/history/; } | grep '^docs/history/H-.*\.md$$' | sort -u || true)
 
-history-close: ## Close each history file that the branch adds or changes: status, Release section, roadmap rows, proposals
+history-close: ## Close the task: delete the history file that the branch adds, its roadmap rows, and its proposals
 	@set -eu; \
 	$(HISTORY_FILES); \
-	branch=$$(git rev-parse --abbrev-ref HEAD); \
-	$(PYTHON) "$(RECORD_DIR)scripts/history.py" close --branch "$$branch" --default-branch "$(or $(DEFAULT_BRANCH),main)" $$files
+	open=$$(git status --porcelain --untracked-files=all -- $(HISTORY_DIRS)); \
+	if [ -n "$$open" ]; then \
+	  printf '%s\n' "history-close: these changes are not committed. Commit them first, so that Git keeps each text. Nothing written." "$$open" >&2; exit 1; \
+	fi; \
+	$(PYTHON) "$(RECORD_DIR)scripts/history.py" $$files
 
-history-check: ## Fail while a history file that the branch adds or changes is not closed
+history-check: ## Fail while the branch adds a history file, because its task is then open
 	@set -eu; \
 	$(HISTORY_FILES); \
-	$(PYTHON) "$(RECORD_DIR)scripts/history.py" check $$files
+	if [ -z "$$files" ]; then printf '%s\n' "history-check: the branch has no open history file."; exit 0; fi; \
+	for file in $$files; do printf '%s\n' "history-check: $$file is open." >&2; done; \
+	printf '%s\n' "history-check: run make history-close, and commit each path that it deletes." >&2; exit 1
 
 # The board checks in one target. make test runs it, so the gates and CI
 # fail on a repeated id, on an id that is not a link, and on an index
