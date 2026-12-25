@@ -69,6 +69,8 @@ Open https://127.0.0.1:8445. `make run` builds the image from `build/dist`, star
 
 `make help` lists every target. A description that starts with "Match CI" is a job the GitHub workflow runs, so a laptop and CI share one command. Podman is the only container engine. `make ci` runs `setup`, `build`, `editorconfig`, `format`, `lint`, `test`, `integration`, `coverage`, `docs`, and `report` on a laptop. It does not publish.
 
+`make demo-data` writes an invented board and a bookmark file to `build/demo`, for a test without your own data. `make demo-data` of `rbe/finanzdesk` calls it for the demo data of OrgMe.
+
 ## Pipeline
 
 Job rules are in [docs/pipeline-rules.md](docs/pipeline-rules.md). Podman and make are enough to set the app up. `make setup` installs dependencies with `npm ci` in the Node 24 image and runs `npm audit` as a warning. It saves `node_modules` for the jobs that follow. The app workflow is `.github/workflows/ci.yml`. Each job runs the Makefile target with the same name. `.github/workflows/publish-client.yml` publishes the TypeScript client and does not call the Makefile. The workflow logs in with `make login`, then `publish-container`, then `cleanup-container-versions`. `login` reads `REGISTRY_USER` and `REGISTRY_TOKEN`. The image name `ghcr.io/rbe/dashboard` is a workflow variable. The version is the nearest v* tag, not the `package.json` version.
