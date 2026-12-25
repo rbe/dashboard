@@ -13,3 +13,4 @@ data/
 shared/schema.ts
 node_modules/
 .github/
+scripts/demo/lesezeichen.html
